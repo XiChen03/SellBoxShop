@@ -22,9 +22,9 @@ publish/
 
 | 平台 | 版本 | 状态 |
 |---|---|---|
-| GitHub | 1.6.0 | 待发布 |
-| CurseForge | 1.6.0 | 待上传 |
-| Modrinth | 1.6.0 | 待发布 |
+| GitHub | 1.6.0 | 已发布 |
+| CurseForge | 1.6.0 | 已上传（文件 ID `10194566` / `10194570`） |
+| Modrinth | 1.6.0 | 已发布（版本 ID `aixls2qK` / `BoQRvGPR`） |
 
 ## 1.6.0 内容
 

@@ -172,6 +172,7 @@ public class PricingScreen extends Screen {
         renderBackground(gui);
 
         gui.fill(cx, cy, cx + PANEL_WIDTH, cy + PANEL_HEIGHT, T.popupBg);
+        com.sellbox.mod.gui.UiSkin.draw(gui, "panel", cx, cy, PANEL_WIDTH, PANEL_HEIGHT);
         gui.fill(cx + 2, cy, cx + PANEL_WIDTH - 2, cy + 1, T.accentStripe);
         FontUtil.drawAutoFitText(gui, font, title.getString(), cx + LIST_LEFT, cy + 8, PANEL_WIDTH - 20, T.textTitle);
 
@@ -290,10 +291,12 @@ public class PricingScreen extends Screen {
         int totalHeight = VISIBLE_ROWS * ROW_HEIGHT;
 
         gui.fill(sbX, scrollbarTrackTop, sbX + SCROLLBAR_WIDTH, scrollbarTrackTop + totalHeight, 0x80333333);
+        com.sellbox.mod.gui.UiSkin.draw(gui, "scrollbar_track", sbX, scrollbarTrackTop, SCROLLBAR_WIDTH, totalHeight);
 
         int thumbHeight = Math.max(12, totalHeight * VISIBLE_ROWS / filteredItems.size());
         int thumbY = scrollbarTrackTop + (totalHeight - thumbHeight) * scrollOffset / maxScroll;
         gui.fill(sbX, thumbY, sbX + SCROLLBAR_WIDTH, thumbY + thumbHeight, 0xCCAAAAAA);
+        com.sellbox.mod.gui.UiSkin.draw(gui, "scrollbar_thumb", sbX, thumbY, SCROLLBAR_WIDTH, thumbHeight);
     }
 
     @Override

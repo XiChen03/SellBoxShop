@@ -1,6 +1,7 @@
 package com.sellbox.mod.shop;
 
 import com.sellbox.mod.gui.GuiDraw;
+import com.sellbox.mod.gui.UiSkin;
 import com.sellbox.mod.gui.GuiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -67,6 +68,7 @@ public class ShopButton extends Button {
             gui.fill(getX() + getWidth() - 1, getY() + r, getX() + getWidth(), getY() + getHeight() - r, border);
         }
 
+        UiSkin.drawButton(gui, getX(), getY(), getWidth(), getHeight(), isHovered);
         var font = Minecraft.getInstance().font;
         Component msg = getMessage();
         int textW = font.width(msg);

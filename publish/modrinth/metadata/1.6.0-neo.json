@@ -1,0 +1,13 @@
+{
+  "project_id": "vE1WGtlj",
+  "name": "SellBoxShop-SDMShop/ViScriptShop 1.6.0",
+  "version_number": "SellBoxShop-1.6.0-neo-1.21.1",
+  "changelog": "__CHANGELOG__",
+  "dependencies": [],
+  "game_versions": ["1.21.1"],
+  "version_type": "release",
+  "loaders": ["neoforge"],
+  "file_parts": ["file"],
+  "primary_file": "file",
+  "featured": true
+}

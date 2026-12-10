@@ -33,6 +33,7 @@ public final class GuiDraw {
         if (r <= 2) {
             g.fill(x + 2, y, x + w - 2, y + h, color);
             g.fill(x, y + 2, x + w, y + h - 2, color);
+            drawSkinForFill(g, x, y, w, h, color);
             return;
         }
         g.fill(x, y + r, x + w, y + h - r, color);
@@ -42,6 +43,7 @@ public final class GuiDraw {
             g.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
             g.fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, color);
         }
+        drawSkinForFill(g, x, y, w, h, color);
     }
 
     /** 1px 圆角边框（形状与 {@link #fillRounded} 对应） */
@@ -93,6 +95,7 @@ public final class GuiDraw {
     public static void scrim(GuiGraphics g, int width, int height) {
         int c = T().scrim;
         if (c != 0) g.fill(0, 0, width, height, c);
+        UiSkin.draw(g, "scrim", 0, 0, width, height);
     }
 
     /** 弹窗面板：底色 + 外框 */
@@ -126,6 +129,7 @@ public final class GuiDraw {
         }
         if (bg != 0) fillRounded(g, x, y, w, h, bg);
         if (borderColor != 0) borderRounded(g, x, y, w, h, borderColor);
+        if (focused) UiSkin.draw(g, "input_focused", x, y, w, h);
     }
 
     /**
@@ -171,6 +175,7 @@ public final class GuiDraw {
         if (w <= 0) return;
         int c = T().separatorLine != 0 ? T().separatorLine : 0xFFFFFFFF;
         rect(g, x, y, w, 1, (c & 0x00FFFFFF) | 0x55000000);
+        UiSkin.draw(g, "divider", x, y, w, 1);
     }
 
     /** 页内分组：当前版本只用内容区外框，不再叠加容易切字的二级框 */
@@ -192,6 +197,8 @@ public final class GuiDraw {
         int thumbY = y + (int) ((long) travel * Math.max(0, Math.min(offset, maxOffset)) / maxOffset);
         int thumb = T().accentStripe != 0 ? T().accentStripe : T().textMuted;
         rect(g, x, thumbY, 2, thumbH, thumb);
+        UiSkin.draw(g, "scrollbar_track", x, y, 2, h);
+        UiSkin.draw(g, "scrollbar_thumb", x, thumbY, 2, thumbH);
     }
 
     /** 物品格底块（无边框风格时靠它撑出格子） */
@@ -199,6 +206,11 @@ public final class GuiDraw {
         if (T().cellBg != 0) fillRounded(g, x, y, w, h, T().cellBg);
         if (T().drawCellBorder) borderRounded(g, x, y, w, h, T().cellBorder);
         if (hovered && T().cellHoveredFill != 0) fillRounded(g, x + 1, y + 1, w - 2, h - 2, T().cellHoveredFill);
+    }
+
+    /** 主题色到皮肤部件的映射；面板/输入框等也有独立 hook，这里只处理通用色 */
+    private static void drawSkinForFill(GuiGraphics g, int x, int y, int w, int h, int color) {
+        UiSkin.drawForColor(g, x, y, w, h, color);
     }
 
     /**

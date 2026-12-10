@@ -52,11 +52,13 @@ public class SellBoxScreen extends AbstractContainerScreen<SellBoxMenu> {
         int bagY = y + 18 + 5 * 18;
         guiGraphics.fill(bagX - 1, bagY - 1, bagX + 17, bagY + 17, T.textTotal);
         guiGraphics.fill(bagX, bagY, bagX + 16, bagY + 16, T.slotInnerFill);
+        com.sellbox.mod.gui.UiSkin.draw(guiGraphics, "cell", bagX, bagY, 16, 16);
 
         int receiptX = x + 8 + 7 * 18;
         int receiptY = y + 18 + 5 * 18;
         guiGraphics.fill(receiptX - 1, receiptY - 1, receiptX + 17, receiptY + 17, T.slotReceiptBorder);
         guiGraphics.fill(receiptX, receiptY, receiptX + 16, receiptY + 16, T.slotInnerFill);
+        com.sellbox.mod.gui.UiSkin.draw(guiGraphics, "cell", receiptX, receiptY, 16, 16);
     }
 
     @Override

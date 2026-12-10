@@ -273,6 +273,11 @@ public class AddCommandScreen extends Screen {
     public boolean isPauseScreen() { return false; }
 
     private void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int color) {
+        fillRoundedRectRaw(g, x, y, w, h, color);
+        com.sellbox.mod.gui.UiSkin.drawForColor(g, x, y, w, h, color);
+    }
+
+    private void fillRoundedRectRaw(GuiGraphics g, int x, int y, int w, int h, int color) {
         g.fill(x + 2, y, x + w - 2, y + h, color);
         g.fill(x, y + 2, x + w, y + h - 2, color);
     }

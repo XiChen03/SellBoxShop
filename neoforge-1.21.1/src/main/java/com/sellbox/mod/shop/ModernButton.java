@@ -1,6 +1,7 @@
 package com.sellbox.mod.shop;
 
 import com.sellbox.mod.gui.GuiDraw;
+import com.sellbox.mod.gui.UiSkin;
 import com.sellbox.mod.gui.GuiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -67,6 +68,7 @@ public class ModernButton extends Button {
         g.fill(getX(), getY(), getX() + 1, getY() + getHeight(), border);
         g.fill(getX() + getWidth() - 1, getY(), getX() + getWidth(), getY() + getHeight(), border);
 
+        UiSkin.drawButton(g, getX(), getY(), getWidth(), getHeight(), isHovered);
         var font = Minecraft.getInstance().font;
         String label = getMessage().getString();
         int textW = font.width(label);

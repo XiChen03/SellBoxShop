@@ -126,8 +126,10 @@ public class ModernShopScreen extends Screen {
 
             if (selected) {
                 g.fill(left + 4, y, left + leftPanelW - 4, y + catH, T.catSelectedFill);
+                com.sellbox.mod.gui.UiSkin.draw(g, "tab_selected", left + 4, y, leftPanelW - 8, catH);
             } else if (hovered) {
                 g.fill(left + 4, y, left + leftPanelW - 4, y + catH, T.catHoveredFill);
+                com.sellbox.mod.gui.UiSkin.draw(g, "tab", left + 4, y, leftPanelW - 8, catH);
             }
 
             int textX = left + 28;
@@ -172,6 +174,7 @@ public class ModernShopScreen extends Screen {
         g.fill(x, y + h - 1, x + w, y + h, focused ? T.inputBorderFocused : T.inputBorderUnfocused);
         g.fill(x, y, x + 1, y + h, focused ? T.inputBorderFocused : T.inputBorderUnfocused);
         g.fill(x + w - 1, y, x + w, y + h, focused ? T.inputBorderFocused : T.inputBorderUnfocused);
+        com.sellbox.mod.gui.UiSkin.draw(g, focused ? "input_focused" : "input", x, y, w, h);
 
         if (searchBox != null && searchBox.getValue().isEmpty() && !focused) {
             drawText(g, font, "What are you looking for?", x + 8, y + 6, T.textHint);
@@ -259,6 +262,11 @@ public class ModernShopScreen extends Screen {
     }
 
     private void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int color) {
+        fillRoundedRectRaw(g, x, y, w, h, color);
+        com.sellbox.mod.gui.UiSkin.drawForColor(g, x, y, w, h, color);
+    }
+
+    private void fillRoundedRectRaw(GuiGraphics g, int x, int y, int w, int h, int color) {
         g.fill(x + 2, y, x + w - 2, y + h, color);
         g.fill(x, y + 2, x + w, y + h - 2, color);
     }

@@ -1,0 +1,13 @@
+{
+  "project_id": "vE1WGtlj",
+  "name": "SellBoxShop-SDMShop/ViScriptShop 1.6.0",
+  "version_number": "SellBoxShop-1.6.0-forge-1.20.1",
+  "changelog": "__CHANGELOG__",
+  "dependencies": [],
+  "game_versions": ["1.20.1"],
+  "version_type": "release",
+  "loaders": ["forge"],
+  "file_parts": ["file"],
+  "primary_file": "file",
+  "featured": true
+}

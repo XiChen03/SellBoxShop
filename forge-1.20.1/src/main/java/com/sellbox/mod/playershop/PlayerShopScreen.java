@@ -980,6 +980,11 @@ public class PlayerShopScreen extends Screen {
 
     /** 按主题 cornerRadius 画圆角矩形（现代主题大圆角，经典主题切角） */
     private void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int color) {
+        fillRoundedRectRaw(g, x, y, w, h, color);
+        com.sellbox.mod.gui.UiSkin.drawForColor(g, x, y, w, h, color);
+    }
+
+    private void fillRoundedRectRaw(GuiGraphics g, int x, int y, int w, int h, int color) {
         if (color == 0 || w <= 0 || h <= 0) return;
         int r = Math.max(0, Math.min(T.cornerRadius, Math.min(w, h) / 2));
         if (r <= 2) {

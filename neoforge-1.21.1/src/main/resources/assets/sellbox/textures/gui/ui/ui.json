@@ -1,0 +1,225 @@
+{
+  "enabled": true,
+  "parts": {
+    "panel": {
+      "texture": "panel.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "button": {
+      "texture": "button.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "button_hover": {
+      "texture": "button_hover.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "button_selected": {
+      "texture": "button_selected.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "input": {
+      "texture": "input.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "input_focused": {
+      "texture": "input_focused.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "list_row": {
+      "texture": "list_row.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "list_row_hover": {
+      "texture": "list_row_hover.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "list_row_selected": {
+      "texture": "list_row_selected.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "cell": {
+      "texture": "cell.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "cell_hover": {
+      "texture": "cell_hover.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "scrollbar_track": {
+      "texture": "scrollbar_track.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "scrollbar_thumb": {
+      "texture": "scrollbar_thumb.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "divider": {
+      "texture": "divider.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "tab": {
+      "texture": "tab.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "tab_selected": {
+      "texture": "tab_selected.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "tooltip": {
+      "texture": "tooltip.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "checkbox": {
+      "texture": "checkbox.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "checkbox_on": {
+      "texture": "checkbox_on.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "scrim": {
+      "texture": "scrim.png",
+      "width": 16,
+      "height": 16,
+      "slice": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

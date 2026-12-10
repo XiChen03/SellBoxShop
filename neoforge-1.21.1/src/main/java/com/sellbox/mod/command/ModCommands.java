@@ -329,6 +329,9 @@ public class ModCommands {
                         .executes(ctx -> {
                             int removed = SellBoxConfig.clearPricesNbt();
                             ModPayloads.broadcastAllPrices(ctx.getSource().getServer());
+                            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+                                com.sellbox.mod.gui.UiSkin.reload();
+                            }
                             ctx.getSource().sendSuccess(() -> Component.literal("已清除 " + removed + " 条 NBT 精确收购价"), true);
                             return 1;
                         }))

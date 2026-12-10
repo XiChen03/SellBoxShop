@@ -176,6 +176,7 @@ public class PricingScreen extends Screen {
         renderBackground(gui, mouseX, mouseY, partialTick);
 
         gui.fill(cx, cy, cx + PANEL_WIDTH, cy + PANEL_HEIGHT, T.popupBg);
+        com.sellbox.mod.gui.UiSkin.draw(gui, "panel", cx, cy, PANEL_WIDTH, PANEL_HEIGHT);
         gui.fill(cx + 2, cy, cx + PANEL_WIDTH - 2, cy + 1, T.accentStripe);
         FontUtil.drawAutoFitText(gui, font, title.getString(), cx + LIST_LEFT, cy + 8, PANEL_WIDTH - 20, T.textTitle);
  

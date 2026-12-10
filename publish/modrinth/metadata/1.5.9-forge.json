@@ -1,0 +1,13 @@
+{
+  "project_id": "vE1WGtlj",
+  "name": "SellBoxShop-SDMShop/ViScriptShop 1.5.9",
+  "version_number": "SellBoxShop-1.5.9-forge-1.20.1",
+  "changelog": "## 1.5.9\n\n- 修复进入服务器后物品悬停提示只显示基础价、不显示 NBT 精确价的问题。\n- 玩家进服时现在会同时同步基础价与 NBT 精确价。\n- 悬停提示优先显示 NBT 分档价，无匹配时回退基础价。",
+  "dependencies": [],
+  "game_versions": ["1.20.1"],
+  "version_type": "release",
+  "loaders": ["forge"],
+  "file_parts": ["file"],
+  "primary_file": "file",
+  "featured": true
+}

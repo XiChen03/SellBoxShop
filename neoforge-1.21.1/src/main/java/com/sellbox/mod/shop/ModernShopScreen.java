@@ -141,8 +141,10 @@ public class ModernShopScreen extends Screen {
             // 选中/悬浮背景
             if (selected) {
                 g.fill(left + 4, y, left + leftPanelW - 4, y + catH, T.catSelectedFill);
+                com.sellbox.mod.gui.UiSkin.draw(g, "tab_selected", left + 4, y, leftPanelW - 8, catH);
             } else if (hovered) {
                 g.fill(left + 4, y, left + leftPanelW - 4, y + catH, T.catHoveredFill);
+                com.sellbox.mod.gui.UiSkin.draw(g, "tab", left + 4, y, leftPanelW - 8, catH);
             }
 
             // 图标 + 文字
@@ -305,6 +307,11 @@ public class ModernShopScreen extends Screen {
     }
 
     private void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int color) {
+        fillRoundedRectRaw(g, x, y, w, h, color);
+        com.sellbox.mod.gui.UiSkin.drawForColor(g, x, y, w, h, color);
+    }
+
+    private void fillRoundedRectRaw(GuiGraphics g, int x, int y, int w, int h, int color) {
         g.fill(x + 2, y, x + w - 2, y + h, color);
         g.fill(x, y + 2, x + w, y + h - 2, color);
     }

@@ -320,9 +320,11 @@ this.menu = menu;
         if (maxScroll <= 0) return;
         int sbX = left + leftPanelW - 2;
         gui.fill(sbX, trackTop, sbX + 1, trackTop + trackH, T.scrollbarTrack);
+        com.sellbox.mod.gui.UiSkin.draw(gui, "scrollbar_track", sbX, trackTop, 1, trackH);
         int thumbH = Math.max(6, trackH * visibleCount / categories.size());
         int thumbY = trackTop + (trackH - thumbH) * categoryScrollOffset / maxScroll;
         gui.fill(sbX, thumbY, sbX + 1, thumbY + thumbH, T.scrollbarThumb);
+        com.sellbox.mod.gui.UiSkin.draw(gui, "scrollbar_thumb", sbX, thumbY, 1, thumbH);
     }
 
     private void renderItems(GuiGraphics guiGraphics, int left, int top, int mouseX, int mouseY) {
@@ -436,6 +438,7 @@ this.menu = menu;
         int thumbH = Math.max(6, trackH * GRID_ROWS / Math.max(1, maxRow + GRID_ROWS));
         int thumbY = trackTop + (trackH - thumbH) * scrollOffset / maxScroll;
         gui.fill(sbX, thumbY, sbX + 3, thumbY + thumbH, T.scrollbarThumb);
+        com.sellbox.mod.gui.UiSkin.draw(gui, "scrollbar_thumb", sbX, thumbY, 3, thumbH);
     }
 
     private void renderAddSlot(GuiGraphics guiGraphics, int x, int y, int mouseX, int mouseY) {
@@ -850,6 +853,7 @@ this.menu = menu;
         menuX = Math.max(2, menuX);
         menuY = Math.max(2, menuY);
         gui.fill(menuX, menuY, menuX + menuW, menuY + menuH, T.ctxMenuBg);
+        com.sellbox.mod.gui.UiSkin.draw(gui, "tooltip", menuX, menuY, menuW, menuH);
         gui.fill(menuX, menuY, menuX + menuW, menuY + 1, T.ctxMenuBorder);
         gui.fill(menuX, menuY + menuH - 1, menuX + menuW, menuY + menuH, T.ctxMenuBorder);
         gui.fill(menuX, menuY, menuX + 1, menuY + menuH, T.ctxMenuBorder);
@@ -867,6 +871,11 @@ this.menu = menu;
 
     /** 按当前主题的 cornerRadius 画圆角矩形 */
     private void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int color) {
+        fillRoundedRectRaw(g, x, y, w, h, color);
+        com.sellbox.mod.gui.UiSkin.drawForColor(g, x, y, w, h, color);
+    }
+
+    private void fillRoundedRectRaw(GuiGraphics g, int x, int y, int w, int h, int color) {
         if (color == 0 || w <= 0 || h <= 0) return;
         int r = Math.max(0, Math.min(T.cornerRadius, Math.min(w, h) / 2));
         if (r <= 2) {

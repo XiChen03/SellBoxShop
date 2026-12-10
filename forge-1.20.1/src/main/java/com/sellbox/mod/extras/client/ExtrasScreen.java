@@ -599,6 +599,7 @@ public class ExtrasScreen extends Screen {
         int boxY = y + 3;
         GuiDraw.fillRounded(g, x, boxY, size, size, on ? T.catSelectedFill : T.btnBgNormal);
         GuiDraw.borderRounded(g, x, boxY, size, size, GuiDraw.frameColor());
+        com.sellbox.mod.gui.UiSkin.draw(g, on ? "checkbox_on" : "checkbox", x, boxY, size, size);
         g.drawString(font, label, x + size + 4, y + 4,
                 on ? T.textPrimary : T.textMuted, GuiDraw.shadow());
         int totalW = size + 4 + font.width(label);

@@ -728,6 +728,9 @@ public class ModCommands {
                             ModNetwork.broadcastAllPrices(ctx.getSource().getServer());
                             broadcastBlacklist(ctx.getSource().getServer());
                             broadcastAdminEdit(ctx.getSource().getServer());
+                            if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+                                com.sellbox.mod.gui.UiSkin.reload();
+                            }
                             ctx.getSource().sendSuccess(
                                     () -> Component.literal("已重载所有配置"), true
                             );

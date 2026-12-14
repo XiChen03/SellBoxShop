@@ -42,8 +42,9 @@ public final class ExtrasAutoExchange {
         for (int i = 0; i < inv.items.size(); i++) {
             ItemStack stack = inv.items.get(i);
             if (stack == null || stack.isEmpty()) continue;
-            long rate = stack.getItem() instanceof GoldCoinItem
-                    ? 1L : ExtrasConfigFile.rateOf(ExtrasItems.keyOf(stack));
+            // SellBox 自己的金币物品不参与自动转换，始终保留在背包中
+            if (stack.getItem() instanceof GoldCoinItem) continue;
+            long rate = ExtrasConfigFile.rateOf(ExtrasItems.keyOf(stack));
             if (rate <= 0) continue;
             int n = stack.getCount();
             inv.items.set(i, ItemStack.EMPTY);
@@ -53,8 +54,8 @@ public final class ExtrasAutoExchange {
         for (int i = 0; i < inv.offhand.size(); i++) {
             ItemStack stack = inv.offhand.get(i);
             if (stack == null || stack.isEmpty()) continue;
-            long rate = stack.getItem() instanceof GoldCoinItem
-                    ? 1L : ExtrasConfigFile.rateOf(ExtrasItems.keyOf(stack));
+            if (stack.getItem() instanceof GoldCoinItem) continue;
+            long rate = ExtrasConfigFile.rateOf(ExtrasItems.keyOf(stack));
             if (rate <= 0) continue;
             int n = stack.getCount();
             inv.offhand.set(i, ItemStack.EMPTY);

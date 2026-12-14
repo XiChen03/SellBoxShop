@@ -95,6 +95,11 @@ public final class InventoryShopButton {
         }
 
         @Override
+        public void playDownSound(net.minecraft.client.sounds.SoundManager handler) {
+            // 打开商店使用木桶音效，避免叠加默认按钮音
+        }
+
+        @Override
         protected void updateWidgetNarration(NarrationElementOutput narration) {
             defaultButtonNarrationText(narration);
         }

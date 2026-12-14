@@ -42,9 +42,8 @@ public class ModernButton extends Button {
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY) {
+    public void playDownSound(net.minecraft.client.sounds.SoundManager handler) {
         com.sellbox.mod.client.SoundUtil.buttonClick();
-        super.onClick(mouseX, mouseY);
     }
 
     @Override

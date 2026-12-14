@@ -5,6 +5,13 @@
 - 名称：`sellbox-shop`
 - 项目 ID：`1605135`
 
+## 1.6.3 已上传文件
+
+| 平台 | 文件 | 文件 ID |
+|---|---|---|
+| Forge 1.20.1 | SellBoxShop-1.6.3-Forge-1.20.1.jar | 10310381 |
+| NeoForge 1.21.1 | SellBoxShop-1.6.3-NeoForge-1.21.1.jar | 10310391 |
+
 ## 1.6.2 已上传文件
 
 | 平台 | 文件 | 文件 ID |

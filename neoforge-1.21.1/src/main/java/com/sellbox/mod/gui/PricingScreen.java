@@ -110,6 +110,10 @@ public class PricingScreen extends Screen {
                 Component.translatable("gui.sellbox.pricing_sort_first_letter"),
                 btn -> { sortMode = ItemSortUtil.SortMode.FIRST_LETTER; applyFilter(); }));
 
+        // 右上角倍率按钮：打开每周收购价波动面板
+        addRenderableWidget(new ShopButton(cx + PANEL_WIDTH - 58, cy + 24, 50, sortBtnH,
+                Component.literal("倍率"), btn -> minecraft.setScreen(new RateScreen(this))));
+
         // 背包选品定价按钮：仅在 NBT 定价分类显示（默认隐藏）
         pickBtn = new ShopButton(sortBtnX + 80, cy + 24, 72, sortBtnH,
                 Component.translatable("gui.sellbox.pricing_pick_inventory"),

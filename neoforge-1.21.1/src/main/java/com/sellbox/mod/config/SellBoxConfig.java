@@ -43,6 +43,7 @@ public class SellBoxConfig {
     // 配置值（从 sellbox-common.properties 读取）
     private static int sellTime = 5;
     private static boolean useVssCurrency = false;
+    private static boolean useSdmCurrency = false;
     private static boolean useVaultCurrency = false;
     private static boolean globalPrices = true;
     private static boolean globalShopConfig = true;
@@ -54,12 +55,14 @@ public class SellBoxConfig {
     public static int getSellTime() { return sellTime; }
     public static void setSellTime(int value) { sellTime = value; saveCommonConfig(); }
     public static boolean isVssCurrencyEnabled() { return useVssCurrency; }
+    public static boolean isSdmCurrencyEnabled() { return useSdmCurrency; }
     public static boolean isVaultCurrencyEnabled() { return useVaultCurrency; }
     public static boolean isGlobalPrices() { return globalPrices; }
     public static boolean isGlobalShopConfig() { return globalShopConfig; }
     public static boolean isExtrasEnabled() { return extrasEnabled; }
 
     public static void setVssCurrencyEnabled(boolean value) { useVssCurrency = value; saveCommonConfig(); }
+    public static void setSdmCurrencyEnabled(boolean value) { useSdmCurrency = value; saveCommonConfig(); }
     public static void setVaultCurrencyEnabled(boolean value) { useVaultCurrency = value; saveCommonConfig(); }
     public static void setGlobalPrices(boolean value) { globalPrices = value; saveCommonConfig(); }
     public static void setGlobalShopConfig(boolean value) { globalShopConfig = value; saveCommonConfig(); }
@@ -103,6 +106,7 @@ public class SellBoxConfig {
             props.load(is);
             sellTime = Integer.parseInt(props.getProperty("sellTime", "5"));
             useVssCurrency = Boolean.parseBoolean(props.getProperty("useVssCurrency", "false"));
+            useSdmCurrency = Boolean.parseBoolean(props.getProperty("useSdmCurrency", "false"));
             useVaultCurrency = Boolean.parseBoolean(props.getProperty("useVaultCurrency", "false"));
             globalPrices = Boolean.parseBoolean(props.getProperty("globalPrices", "true"));
             globalShopConfig = Boolean.parseBoolean(props.getProperty("globalShopConfig", "true"));
@@ -137,6 +141,13 @@ public class SellBoxConfig {
                 writer.write("# 当 Vaulted-Shop 加载时设为 true 使用 VSS 经济");
                 writer.newLine();
                 writer.write("useVssCurrency=" + useVssCurrency);
+                writer.newLine();
+                writer.newLine();
+                writer.write("# 是否使用 SDMShop 经济（NeoForge SDMShop 3.x / SDM Economy）");
+                writer.newLine();
+                writer.write("# 默认 false，使用本模组内置经济");
+                writer.newLine();
+                writer.write("useSdmCurrency=" + useSdmCurrency);
                 writer.newLine();
                 writer.newLine();
                 writer.write("# 是否使用 Vault 经济（仅混合端 Arclight/Mohist 等有效）");

@@ -126,9 +126,10 @@ public class TradeHandler {
                 }
             }
             int actualQty = toSell / qtyPerUnit;
-            int earned = entry.price() * actualQty;
-            if (earned > 0) {
-                SellBoxEconomy.addBalance(player, earned);
+            double earnedExact = com.sellbox.mod.shop.MarketRateConfig.applyPriceExact(entry.price() * actualQty);
+            int earned = (int) Math.floor(earnedExact);
+            if (earnedExact > 0.0D) {
+                SellBoxEconomy.addBalanceExact(player, earnedExact);
                 ModNetwork.sendBalanceToPlayer(player);
             }
         }

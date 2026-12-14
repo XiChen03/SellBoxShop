@@ -28,15 +28,20 @@ public final class SweeperDustbinButtons {
     }
 
     @SubscribeEvent
-    public static void onInit(ScreenEvent.Init.Post event) {
-        if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)) return;
-        String title = screen.getTitle().getString();
-        if (!title.startsWith("垃圾箱 ")) return;
+    public static void onInitPre(ScreenEvent.Init.Pre event) {
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?>)) return;
         if (pendingMouseX >= 0 && pendingMouseY >= 0) {
             GLFW.glfwSetCursorPos(Minecraft.getInstance().getWindow().getWindow(), pendingMouseX, pendingMouseY);
             pendingMouseX = -1;
             pendingMouseY = -1;
         }
+    }
+
+    @SubscribeEvent
+    public static void onInit(ScreenEvent.Init.Post event) {
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)) return;
+        String title = screen.getTitle().getString();
+        if (!title.startsWith("垃圾箱 ")) return;
         int idx;
         try {
             idx = Integer.parseInt(title.substring(4).trim());

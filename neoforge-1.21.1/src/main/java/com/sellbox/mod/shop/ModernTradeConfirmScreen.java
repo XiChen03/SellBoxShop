@@ -32,19 +32,19 @@ public class ModernTradeConfirmScreen extends Screen {
         if (minecraft == null) minecraft = Minecraft.getInstance();
         if (font == null) font = Minecraft.getInstance().font;
 
-        scale = Math.min(1.5f, (float) Math.min(0.7, (double)(height - 48) / 300));
+        scale = Math.min(1.0f, (float) Math.min((double) width / 360, (double) (height - 48) / 220));
 
-        int popupW = Math.min(220, (int)(width * 0.6));
-        int popupH = Math.min(200, (int)((height - 48) * 0.6));
+        int popupW = Math.min(280, (int)(width * 0.8));
+        int popupH = Math.min(170, (int)((height - 48) * 0.8));
         int cx = width / 2;
         int cy = (height - 48) / 2;
         int left = cx - popupW / 2;
         int top = cy - popupH / 2;
 
-        int boxW = (int)(80 * scale);
+        int boxW = (int)(64 * scale);
         int boxH = (int)(16 * scale);
 
-        quantityBox = new EditBox(font, GuiDraw.innerTextX(left + (int)(60 * scale)), GuiDraw.innerTextY(top + (int)(56 * scale), boxH), GuiDraw.innerWidth(boxW), boxH, Component.literal("1"));
+        quantityBox = new EditBox(font, GuiDraw.innerTextX(left + (int)(78 * scale)), GuiDraw.innerTextY(top + (int)(52 * scale), boxH), GuiDraw.innerWidth(boxW), boxH, Component.literal("1"));
         quantityBox.setBordered(false);
         quantityBox.setValue("1");
         quantityBox.setResponder(s -> {
@@ -54,9 +54,13 @@ public class ModernTradeConfirmScreen extends Screen {
             } catch (NumberFormatException ignored) {}
         });
         addRenderableWidget(quantityBox);
+        addRenderableWidget(new ModernButton(left + (int)(56 * scale), top + (int)(52 * scale),
+                (int)(16 * scale), boxH, Component.literal("\u2212"), btn -> adjustQuantity(-1)));
+        addRenderableWidget(new ModernButton(left + (int)(78 * scale) + boxW + (int)(4 * scale), top + (int)(52 * scale),
+                (int)(16 * scale), boxH, Component.literal("+"), btn -> adjustQuantity(1)));
 
         // 数量按钮
-        int qtyBtnY = top + (int)(56 * scale) + boxH + (int)(10 * scale);
+        int qtyBtnY = top + (int)(52 * scale) + boxH + (int)(6 * scale);
         int btnStartX = left + (int)(15 * scale);
         int btnWSmall = (int)(40 * scale);
         int btnWMed = (int)(50 * scale);
@@ -77,10 +81,22 @@ public class ModernTradeConfirmScreen extends Screen {
         int btnWBig = (int)(70 * scale);
         int confirmY = totalY - btnH - (int)(5 * scale);
 
-        addRenderableWidget(new ModernButton(left + (int)(30 * scale), confirmY, btnWBig, btnH,
+        addRenderableWidget(new ModernButton(left + (int)(150 * scale), confirmY, btnWBig, btnH,
                 Component.literal("Confirm"), btn -> confirmTrade()));
-        addRenderableWidget(new ModernButton(left + (int)(120 * scale), confirmY, btnWBig, btnH,
+        addRenderableWidget(new ModernButton(left + (int)(60 * scale), confirmY, btnWBig, btnH,
                 Component.literal("Cancel"), btn -> this.minecraft.setScreen(parentScreen)));
+    }
+
+    private void adjustQuantity(int delta) {
+        int current;
+        try {
+            current = Integer.parseInt(quantityBox.getValue());
+        } catch (NumberFormatException e) {
+            current = quantityCache;
+        }
+        int next = Math.max(1, Math.min(999999, current + delta));
+        quantityBox.setValue(String.valueOf(next));
+        quantityCache = next;
     }
 
     private void confirmTrade() {
@@ -108,8 +124,8 @@ public class ModernTradeConfirmScreen extends Screen {
         // 背景蒙版
         g.fill(0, 0, width, height, T.screenBackground);
 
-        int popupW = Math.min(220, (int)(width * 0.6));
-        int popupH = Math.min(200, (int)((height - 48) * 0.6));
+        int popupW = Math.min(280, (int)(width * 0.8));
+        int popupH = Math.min(170, (int)((height - 48) * 0.8));
         int cx = width / 2;
         int cy = (height - 48) / 2;
         int left = cx - popupW / 2;
@@ -132,22 +148,24 @@ public class ModernTradeConfirmScreen extends Screen {
 
         // 单价
         if (!("barter".equals(entry.entryType()) && entry.barterItemId() != null)) {
-            drawText(g, font, "Price: @" + entry.price(), left + (int)(15 * scale), top + (int)(38 * scale), T.textPrice);
+            drawText(g, font, "Price: @" + com.sellbox.mod.util.MoneyFormat.format(entry.price()), left + (int)(15 * scale), top + (int)(30 * scale), T.textPrice);
         }
 
         // 物品图标
         ItemStack stack = entry.createStack();
         int iconSize = (int)(32 * scale);
-        int iconX = left + popupW / 2 - iconSize / 2;
-        int iconY = top + (int)(24 * scale);
-        ItemIcons.render(g, stack, iconX, iconY);
+        int iconX = left + popupW - iconSize - 12;
+        int iconY = top + (int)(28 * scale);
+        ItemIcons.renderScaled(g, stack, iconX, iconY, iconSize);
 
         // 数量标签
-        drawText(g, font, "Quantity:", left + (int)(15 * scale), top + (int)(58 * scale), T.textPrimary);
+        drawText(g, font, "Quantity:", left + (int)(15 * scale), top + (int)(54 * scale), T.textPrimary);
+        GuiDraw.inputBox(g, left + (int)(78 * scale), top + (int)(52 * scale),
+                GuiDraw.innerWidth((int)(64 * scale)), (int)(16 * scale), quantityBox.isFocused());
 
         // 总价
         int total = entry.price() * quantityCache;
-        drawCenteredText(g, font, "Total: @" + String.format("%,d", total), cx, top + popupH - (int)(22 * scale), T.textTotal);
+        drawCenteredText(g, font, "Total: @" + com.sellbox.mod.util.MoneyFormat.format(total), cx, top + popupH - (int)(22 * scale), T.textTotal);
 
         super.render(g, mx, my, pt);
     }

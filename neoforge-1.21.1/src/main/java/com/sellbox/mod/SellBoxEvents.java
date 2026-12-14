@@ -6,6 +6,8 @@ import com.sellbox.mod.playershop.MarketBlockEntity;
 import com.sellbox.mod.playershop.PlayerShopConfig;
 import com.sellbox.mod.playershop.StockBlockEntity;
 import com.sellbox.mod.shop.SellBoxEconomy;import com.sellbox.mod.shop.ShopConfig;
+import com.sellbox.mod.compat.OrderToCookCompat;
+import net.sixik.sdm_economy.api.CurrencyHelper;
 import com.sellbox.mod.shop.network.SyncShopConfigPayload;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
@@ -265,6 +267,7 @@ public class SellBoxEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
         ModPayloads.sendAllPricesToPlayer(player);
+        OrderToCookCompat.recycleOldCoins(player);
         ModPayloads.sendBalanceToPlayer(player);
         PacketDistributor.sendToPlayer(player, new SyncShopConfigPayload(
                 SellBoxConfig.isVssCurrencyEnabled(),
@@ -289,6 +292,7 @@ public class SellBoxEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         pendingOfflineNotify.remove(player.getUUID());
         playerLoginPos.remove(player.getUUID());
+        CurrencyHelper.clearBaseline(player.getUUID());
     }
 
     public static void refreshStockCache(ServerLevel level) {

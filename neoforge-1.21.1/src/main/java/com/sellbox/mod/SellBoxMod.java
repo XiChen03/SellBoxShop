@@ -141,11 +141,24 @@ PlayerShopConfig.initPerWorld(worldDir);
         // 扩展数据每 10 秒最多落盘一次
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) ->
                 com.sellbox.mod.extras.ExtrasManager.tickSave(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
+            if (e.getServer().getTickCount() % 20 == 0) {
+                com.sellbox.mod.shop.MarketRateConfig.ensureCurrent(e.getServer());
+            }
+        });
         // 打印 VSS 探测结果（新版/旧版 API 走不同签名，出问题时能一眼看出）
         if (com.sellbox.mod.integration.VSSIntegration.isLoaded()) {
             LOGGER.info("VSS: loaded, API = {}, currency switch = {}",
                     com.sellbox.mod.integration.VSSIntegration.getApiVersion(),
                     SellBoxConfig.isVssCurrencyEnabled() ? "on" : "off");
+        }
+        com.sellbox.mod.shop.MarketRateConfig.ensureCurrent();
+        if (com.sellbox.mod.integration.SDMShopIntegration.isLoaded()) {
+            LOGGER.info("SDMShop: loaded, API = {}, currency switch = {}",
+                    com.sellbox.mod.integration.SDMShopIntegration.getApiVersion(),
+                    SellBoxConfig.isSdmCurrencyEnabled() ? "on" : "off");
+        } else if (SellBoxConfig.isSdmCurrencyEnabled()) {
+            LOGGER.warn("SDMShop 经济已开启，但未找到 NeoForge SDMShop 3.x/SDM Economy");
         }
         // 混合端上 Vault 的 Economy 提供者可能比本模组晚注册，服务端启动完成后再探一次
         if (com.sellbox.mod.integration.VaultIntegration.probe()) {

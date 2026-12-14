@@ -28,4 +28,15 @@ public class ItemIcons {
     public static void render(GuiGraphics g, ItemStack stack, int x, int y, int seed) {
         g.renderItem(stack, x, y, seed);
     }
+
+    /** 把原版 16x16 图标等比缩放后画到指定格子，保证居中且不偏左上。 */
+    public static void renderScaled(GuiGraphics g, ItemStack stack, int x, int y, int size) {
+        if (stack.isEmpty() || size <= 0) return;
+        float scale = size / 16.0F;
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(scale, scale, 1.0F);
+        g.renderItem(stack, 0, 0, x + y * 64);
+        g.pose().popPose();
+    }
 }

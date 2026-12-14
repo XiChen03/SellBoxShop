@@ -21,7 +21,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class SellBoxEconomy implements IEconomy {
-    private static final ConcurrentHashMap<UUID, Integer> balances = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<UUID, Long> balances = new ConcurrentHashMap<>();
     private static Path balanceFile;
     private static volatile boolean dirty = false;
 
@@ -55,7 +55,7 @@ public class SellBoxEconomy implements IEconomy {
     @Override
     public int getBalance(UUID playerId) {
         if (isVaultEnabled() || isVssEnabled() || isSdmEnabled()) return 0;
-        return balances.getOrDefault(playerId, 0);
+        return (int) (balances.getOrDefault(playerId, 0L) / 100L);
     }
 
     public static int getBalance(ServerPlayer player) {
@@ -68,7 +68,18 @@ public class SellBoxEconomy implements IEconomy {
         if (isSdmEnabled()) {
             return SDMShopIntegration.getMoney(player);
         }
-        return balances.getOrDefault(player.getUUID(), 0);
+        return (int) (balances.getOrDefault(player.getUUID(), 0L) / 100L);
+    }
+
+    public static long getBalanceCents(ServerPlayer player) {
+        if (isVaultEnabled() || isVssEnabled() || isSdmEnabled()) {
+            return (long) getBalance(player) * 100L;
+        }
+        return balances.getOrDefault(player.getUUID(), 0L);
+    }
+
+    public static double getBalanceExact(ServerPlayer player) {
+        return getBalanceCents(player) / 100.0D;
     }
 
     @Override
@@ -84,7 +95,7 @@ public class SellBoxEconomy implements IEconomy {
     public boolean addBalance(UUID playerId, int amount) {
         if (amount <= 0) return true;
         if (isVaultEnabled() || isVssEnabled() || isSdmEnabled()) return false;
-        balances.merge(playerId, amount, Integer::sum);
+        balances.merge(playerId, (long) amount * 100L, Long::sum);
         dirty = true;
         return true;
     }
@@ -106,8 +117,13 @@ public class SellBoxEconomy implements IEconomy {
             ModNetwork.sendBalanceToPlayer(player);
             return;
         }
-        UUID uuid = player.getUUID();
-        balances.merge(uuid, amount, Integer::sum);
+        addBalanceExact(player, amount);
+    }
+
+    public static void addBalanceExact(ServerPlayer player, double amount) {
+        long cents = Math.round(amount * 100.0D);
+        if (cents <= 0) return;
+        balances.merge(player.getUUID(), cents, Long::sum);
         dirty = true;
         ModNetwork.sendBalanceToPlayer(player);
     }
@@ -116,12 +132,13 @@ public class SellBoxEconomy implements IEconomy {
     public boolean deductBalance(UUID playerId, int amount) {
         if (amount <= 0) return true;
         if (isVaultEnabled() || isVssEnabled() || isSdmEnabled()) return false;
-        int current = balances.getOrDefault(playerId, 0);
-        if (current < amount) return false;
-        if (current == amount) {
+        long need = (long) amount * 100L;
+        long current = balances.getOrDefault(playerId, 0L);
+        if (current < need) return false;
+        if (current == need) {
             balances.remove(playerId);
         } else {
-            balances.put(playerId, current - amount);
+            balances.put(playerId, current - need);
         }
         dirty = true;
         return true;
@@ -145,12 +162,13 @@ public class SellBoxEconomy implements IEconomy {
             return true;
         }
         UUID uuid = player.getUUID();
-        int current = balances.getOrDefault(uuid, 0);
-        if (current < amount) return false;
-        if (current == amount) {
+        long need = (long) amount * 100L;
+        long current = balances.getOrDefault(uuid, 0L);
+        if (current < need) return false;
+        if (current == need) {
             balances.remove(uuid);
         } else {
-            balances.put(uuid, current - amount);
+            balances.put(uuid, current - need);
         }
         dirty = true;
         ModNetwork.sendBalanceToPlayer(player);
@@ -170,7 +188,7 @@ public class SellBoxEconomy implements IEconomy {
         if (amount == 0) {
             balances.remove(playerId);
         } else {
-            balances.put(playerId, amount);
+            balances.put(playerId, (long) amount * 100L);
         }
         dirty = true;
         return true;
@@ -196,7 +214,7 @@ public class SellBoxEconomy implements IEconomy {
         if (amount == 0) {
             balances.remove(player.getUUID());
         } else {
-            balances.put(player.getUUID(), amount);
+            balances.put(player.getUUID(), (long) amount * 100L);
         }
         dirty = true;
         ModNetwork.sendBalanceToPlayer(player);
@@ -301,11 +319,13 @@ public class SellBoxEconomy implements IEconomy {
         balances.clear();
         if (balanceFile == null || !Files.exists(balanceFile)) return;
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(balanceFile)))) {
-            int count = in.readInt();
+            int first = in.readInt();
+            boolean centsFormat = first == 0x53424C32;
+            int count = centsFormat ? in.readInt() : first;
             for (int i = 0; i < count; i++) {
                 long mostSig = in.readLong();
                 long leastSig = in.readLong();
-                int balance = in.readInt();
+                long balance = centsFormat ? in.readLong() : (long) in.readInt() * 100L;
                 if (balance > 0) {
                     balances.put(new UUID(mostSig, leastSig), balance);
                 }
@@ -327,11 +347,12 @@ public class SellBoxEconomy implements IEconomy {
         try {
             Files.createDirectories(balanceFile.getParent());
             try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(balanceFile)))) {
+                out.writeInt(0x53424C32);
                 out.writeInt(balances.size());
                 for (var entry : balances.entrySet()) {
                     out.writeLong(entry.getKey().getMostSignificantBits());
                     out.writeLong(entry.getKey().getLeastSignificantBits());
-                    out.writeInt(entry.getValue());
+                    out.writeLong(entry.getValue());
                 }
             }
         } catch (IOException e) {

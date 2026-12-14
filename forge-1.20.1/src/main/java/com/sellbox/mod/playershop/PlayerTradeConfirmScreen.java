@@ -99,9 +99,9 @@ public class PlayerTradeConfirmScreen extends Screen {
 
         int totalY = top + popupH - (int)(22 * sf);
         int confirmY = totalY - btnH - (int)(5 * sf);
-        addRenderableWidget(new ShopButton(left + (int)(30 * sf), confirmY, btnWBig, btnH,
-                Component.translatable("gui.shop.confirm"), btn -> confirmTrade()));
         addRenderableWidget(new ShopButton(left + (int)(120 * sf), confirmY, btnWBig, btnH,
+                Component.translatable("gui.shop.confirm"), btn -> confirmTrade()));
+        addRenderableWidget(new ShopButton(left + (int)(30 * sf), confirmY, btnWBig, btnH,
                 Component.translatable("gui.shop.cancel"),
                 btn -> this.minecraft.setScreen(parentScreen)));
     }

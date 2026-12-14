@@ -5,6 +5,8 @@ import com.sellbox.mod.config.SellBoxConfig;
 import com.sellbox.mod.integration.CuriosIntegration;
 import com.sellbox.mod.integration.SDMShopIntegration;
 import com.sellbox.mod.network.ModNetwork;
+import com.sellbox.mod.compat.OrderToCookCompat;
+import net.sixik.sdm_economy.api.CurrencyHelper;
 import com.sellbox.mod.playershop.MarketBlockEntity;
 import com.sellbox.mod.playershop.PlayerShopConfig;
 import com.sellbox.mod.playershop.StockBlockEntity;
@@ -301,6 +303,7 @@ public class SellBoxEvents {
         pendingCuriosRestore.add(player.getUUID());
 
         ModNetwork.sendAllPricesToPlayer(player);
+        OrderToCookCompat.recycleOldCoins(player);
         ModNetwork.sendBalanceToPlayer(player);
         ModNetwork.sendShopConfigToPlayer(player);
         ModNetwork.sendBlacklistToPlayer(player);
@@ -316,6 +319,12 @@ public class SellBoxEvents {
         // 登录后首次移动时提示离线收益（无收益也提示 0）
         pendingNotifyPlayers.add(playerUuid);
         lastPlayerPos.put(playerUuid, player.blockPosition());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        CurrencyHelper.clearBaseline(player.getUUID());
     }
 
     public static void refreshStockCache(ServerLevel level) {

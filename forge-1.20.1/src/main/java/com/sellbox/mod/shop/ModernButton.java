@@ -15,6 +15,12 @@ import net.minecraft.network.chat.Component;
  * 因此主题切换后按钮会立刻跟着变；显式传色则按传入值画。
  */
 public class ModernButton extends Button {
+    @Override
+    public void onClick(double mouseX, double mouseY) {
+        com.sellbox.mod.client.SoundUtil.buttonClick();
+        super.onClick(mouseX, mouseY);
+    }
+
     /** 是否使用主题色（未显式指定颜色） */
     private final boolean useTheme;
     private final int bgColor;

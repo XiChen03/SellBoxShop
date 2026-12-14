@@ -42,6 +42,12 @@ public class ModernButton extends Button {
     }
 
     @Override
+    public void onClick(double mouseX, double mouseY) {
+        com.sellbox.mod.client.SoundUtil.buttonClick();
+        super.onClick(mouseX, mouseY);
+    }
+
+    @Override
     public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         GuiTheme T = GuiTheme.get();
 

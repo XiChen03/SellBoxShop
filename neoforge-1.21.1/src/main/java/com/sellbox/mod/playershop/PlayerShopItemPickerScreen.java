@@ -398,8 +398,8 @@ public class PlayerShopItemPickerScreen extends Screen {
         btnW = 65;
         btnH = 18;
         int btnGap = 12;
-        confirmBtnX = cx - btnW - btnGap / 2;
-        backBtnX = cx + btnGap / 2;
+        confirmBtnX = cx + btnGap / 2;
+        backBtnX = cx - btnW - btnGap / 2;
 
         // 背景底边在确认/取消按钮下方 5px，去掉多余空白
         panelH = (btnRowY + btnH + 5) - panelTop;

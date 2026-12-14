@@ -42,6 +42,7 @@ public class ModPayloads {
 
     public static Map<String, Integer> clientPrices = new HashMap<>();
     public static int clientBalance = -1;
+    public static long clientBalanceCents = -1L;
     public static boolean clientConfigSynced = false;
     public static boolean clientVssEnabled = false;
     public static boolean clientShopOverride = false;
@@ -73,11 +74,11 @@ public class ModPayloads {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    public record SyncBalancePayload(int balance) implements CustomPacketPayload {
+    public record SyncBalancePayload(long balanceCents) implements CustomPacketPayload {
         public static final Type<SyncBalancePayload> TYPE = new Type<>(SYNC_BALANCE_ID);
         public static final StreamCodec<FriendlyByteBuf, SyncBalancePayload> CODEC = StreamCodec.of(
-                (buf, payload) -> buf.writeVarInt(payload.balance),
-                buf -> new SyncBalancePayload(buf.readVarInt())
+                (buf, payload) -> buf.writeLong(payload.balanceCents),
+                buf -> new SyncBalancePayload(buf.readLong())
         );
         @Override
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
@@ -125,7 +126,10 @@ public class ModPayloads {
 
         registrar.playToClient(SyncBalancePayload.TYPE, SyncBalancePayload.CODEC,
                 (payload, context) -> {
-                    context.enqueueWork(() -> clientBalance = payload.balance());
+                    context.enqueueWork(() -> {
+                        clientBalanceCents = payload.balanceCents();
+                        clientBalance = (int) (payload.balanceCents() / 100L);
+                    });
                 });
 
         registrar.playToClient(SyncAllPricesPayload.TYPE, SyncAllPricesPayload.CODEC,
@@ -267,7 +271,7 @@ public class ModPayloads {
     }
 
     public static void sendBalanceToPlayer(net.minecraft.server.level.ServerPlayer player) {
-        int balance = com.sellbox.mod.shop.SellBoxEconomy.getBalance(player);
+        long balance = com.sellbox.mod.shop.SellBoxEconomy.getBalanceCents(player);
         PacketDistributor.sendToPlayer(player, new SyncBalancePayload(balance));
     }
 

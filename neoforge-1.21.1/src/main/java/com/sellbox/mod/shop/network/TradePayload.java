@@ -291,9 +291,10 @@ public record TradePayload(
             }
             // 价格按「组」计算：每 entry.quantity() 个物品 = entry.price() 金币
             int actualQty = toSell / qtyPerUnit;
-            int earned = entry.price() * actualQty;
-            if (earned > 0) {
-                SellBoxEconomy.addBalance(player, earned);
+            double earnedExact = com.sellbox.mod.shop.MarketRateConfig.applyPriceExact(entry.price() * actualQty);
+            int earned = (int) Math.floor(earnedExact);
+            if (earnedExact > 0.0D) {
+                SellBoxEconomy.addBalanceExact(player, earnedExact);
                 ModPayloads.sendBalanceToPlayer(player);
             }
             

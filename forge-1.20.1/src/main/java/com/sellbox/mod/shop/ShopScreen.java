@@ -695,6 +695,7 @@ public class ShopScreen extends Screen {
     }
 
     private void openTradeConfirm(ShopEntry entry) {
+        com.sellbox.mod.client.SoundUtil.productClick();
         Minecraft.getInstance().setScreen(new TradeConfirmScreen(this, entry));
     }
 

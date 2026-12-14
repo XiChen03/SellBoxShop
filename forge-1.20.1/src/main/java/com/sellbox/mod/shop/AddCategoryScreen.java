@@ -76,8 +76,8 @@ public class AddCategoryScreen extends Screen {
         nameBox.setValue("");
         addRenderableWidget(nameBox);
 
-        addBtnX = cx - btnW - (int) Math.round(6 * sf);
-        backBtnX = cx + (int) Math.round(6 * sf);
+        addBtnX = cx + (int) Math.round(6 * sf);
+        backBtnX = cx - btnW - (int) Math.round(6 * sf);
         addRenderableWidget(new ShopButton(addBtnX, btnRowY, btnW, btnH, Component.literal("添加"),
                 btn -> {
                     String name = nameBox.getValue().trim();

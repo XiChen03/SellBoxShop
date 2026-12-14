@@ -152,6 +152,9 @@ public class SellBoxMod {
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ServerTickEvent e) -> {
             if (e.phase == net.minecraftforge.event.TickEvent.Phase.END) {
                 com.sellbox.mod.extras.ExtrasManager.tickSave(e.getServer());
+                if (e.getServer().getTickCount() % 20 == 0) {
+                    com.sellbox.mod.shop.MarketRateConfig.ensureCurrent(e.getServer());
+                }
             }
         });
         // VSS 探测结果（1.20.1 与 1.21.1 的 API 都是用 double，双签名探测自动识别）

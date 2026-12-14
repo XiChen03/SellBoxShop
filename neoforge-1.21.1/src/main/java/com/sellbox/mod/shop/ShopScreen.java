@@ -693,6 +693,7 @@ this.menu = menu;
     }
 
     private void openTradeConfirm(ShopEntry entry) {
+        com.sellbox.mod.client.SoundUtil.productClick();
         Minecraft.getInstance().setScreen(new TradeConfirmScreen(this, entry));
     }
 

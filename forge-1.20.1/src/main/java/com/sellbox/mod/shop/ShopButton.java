@@ -15,6 +15,12 @@ import net.minecraft.network.chat.Component;
  * 已打开的界面里的按钮会立刻跟着变。需要固定颜色的地方用带 4 个颜色参数的构造器。
  */
 public class ShopButton extends Button {
+    @Override
+    public void onClick(double mouseX, double mouseY) {
+        com.sellbox.mod.client.SoundUtil.buttonClick();
+        super.onClick(mouseX, mouseY);
+    }
+
     private final boolean useTheme;
     private final int bgColor;
     private final int hoverColor;

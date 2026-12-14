@@ -11,6 +11,8 @@ Forge 1.20.1 与 NeoForge 1.21.1 双端模组，源码整合目录。
 > 自定义 UI 图片：[docs/UI_SKIN.md](docs/UI_SKIN.md)
 >
 > 聊天栏图片预览：[docs/CHAT_IMAGES.md](docs/CHAT_IMAGES.md)
+>
+> OrderToCook 货币联动：[docs/ORDERTOCOOK.md](docs/ORDERTOCOOK.md)
 
 ## 目录结构
 

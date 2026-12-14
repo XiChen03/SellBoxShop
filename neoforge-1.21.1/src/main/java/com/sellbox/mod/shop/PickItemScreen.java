@@ -66,9 +66,9 @@ public class PickItemScreen extends Screen {
                     btn.setMessage(Component.literal(tradeType == ShopEntry.TradeType.BUY ? "当前: 购买" : "当前: 出售"));
                 }));
 
-        addRenderableWidget(new ShopButton(left + 70, top + 235, 60, 20, Component.literal("保存"), btn -> saveItem()));
+        addRenderableWidget(new ShopButton(left + 150, top + 235, 60, 20, Component.literal("保存"), btn -> saveItem()));
 
-        addRenderableWidget(new ShopButton(left + 150, top + 235, 60, 20,
+        addRenderableWidget(new ShopButton(left + 70, top + 235, 60, 20,
                 Component.translatable("gui.shop.cancel"),
                 btn -> this.minecraft.setScreen(parentScreen)));
     }

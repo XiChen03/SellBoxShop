@@ -374,8 +374,8 @@ public class ShopItemPickerScreen extends Screen {
         btnW = 65;
         btnH = 18;
         int btnGap = 12;
-        confirmBtnX = cx - btnW - btnGap / 2;
-        backBtnX = cx + btnGap / 2;
+        confirmBtnX = cx + btnGap / 2;
+        backBtnX = cx - btnW - btnGap / 2;
 
         // 背景底边在确认/取消按钮下方 5px，去掉多余空白
         panelH = (btnRowY + btnH + 5) - panelTop;
@@ -1013,6 +1013,31 @@ public class ShopItemPickerScreen extends Screen {
         }
 
         // JEI 行点击
+        // 右侧已选文字列表：右键移除该行，左键定位到网格
+        if (multiSelect && !barterMode && !multiPicked.isEmpty()
+                && mx >= infoLeft && mx < infoLeft + infoW) {
+            int lineH = font.lineHeight + 2;
+            int maxRows = Math.min(multiPicked.size(), MULTI_PREVIEW_ROWS);
+            int listTop = multiPreviewBottomY() - multiPreviewHeight();
+            int start = Math.max(0, multiPicked.size() - maxRows);
+            for (int i = 0; i < maxRows; i++) {
+                int rowY = listTop + i * lineH;
+                if (my >= rowY && my < rowY + lineH) {
+                    int index = start + i;
+                    if (button == 1) {
+                        ItemInfo removedInfo = multiPicked.remove(index);
+                        if (removedInfo != null && selectedItem == removedInfo.item) {
+                            selectedItem = null;
+                            selectedStack = null;
+                        }
+                    } else if (button == 0) {
+                        scrollToItem(multiPicked.get(index).item);
+                    }
+                    return true;
+                }
+            }
+        }
+
         boolean jeiClicked = clickJeiRow(mx, my, button);
         if (jeiClicked) return true;
 

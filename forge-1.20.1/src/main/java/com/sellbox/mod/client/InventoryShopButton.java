@@ -56,6 +56,7 @@ public final class InventoryShopButton {
     private static void openShop() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+        com.sellbox.mod.client.SoundUtil.openShop();
         if (mc.screen != null) mc.setScreen(null);
 
         if (!ModNetwork.clientConfigSynced) return;

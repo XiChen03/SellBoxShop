@@ -70,7 +70,7 @@ public class EditItemScreen extends Screen {
                     btn.setMessage(Component.literal(tradeType == ShopEntry.TradeType.BUY ? "当前: 购买" : "当前: 出售"));
                 }));
 
-        addRenderableWidget(new ShopButton(left + 30, top + 150, 60, 20, Component.literal("保存"), btn -> saveItem()));
+        addRenderableWidget(new ShopButton(left + 160, top + 150, 60, 20, Component.literal("保存"), btn -> saveItem()));
 
         if (!isAdding) {
             addRenderableWidget(new ShopButton(left + 100, top + 150, 50, 20, Component.literal("删除"),
@@ -83,7 +83,7 @@ public class EditItemScreen extends Screen {
                     }));
         }
 
-        addRenderableWidget(new ShopButton(left + 160, top + 150, 50, 20,
+        addRenderableWidget(new ShopButton(left + 30, top + 150, 50, 20,
                 Component.translatable("gui.shop.cancel"),
                 btn -> { if (this.minecraft == null) this.minecraft = Minecraft.getInstance(); this.minecraft.setScreen(parentScreen); }));
     }

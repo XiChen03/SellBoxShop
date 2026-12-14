@@ -106,10 +106,10 @@ public class EditItemScreen extends Screen {
                     btn.setMessage(Component.literal(tradeType == ShopEntry.TradeType.BUY ? "当前: 购买" : "当前: 出售"));
                 }));
 
-        int saveBtnX = lx;
         int btnGap = (int) Math.round(6 * sf);
-        int deleteBtnX = saveBtnX + btnW + btnGap;
-        int cancelBtnX = panelLeft + panelW - pad - btnW;
+        int cancelBtnX = lx;
+        int deleteBtnX = lx + btnW + btnGap;
+        int saveBtnX = panelLeft + panelW - pad - btnW;
         addRenderableWidget(new ShopButton(saveBtnX, btnRowY, btnW, btnH, Component.literal("保存"), btn -> saveItem()));
 
         if (!isAdding) {

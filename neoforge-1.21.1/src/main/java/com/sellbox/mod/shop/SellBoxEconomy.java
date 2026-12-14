@@ -2,8 +2,10 @@ package com.sellbox.mod.shop;
 
 import com.sellbox.mod.SellBoxMod;
 import com.sellbox.mod.config.SellBoxConfig;
+import com.sellbox.mod.integration.SDMShopIntegration;
 import com.sellbox.mod.integration.VSSIntegration;
 import com.sellbox.mod.integration.VaultIntegration;
+import com.sellbox.mod.network.ModPayloads;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -18,12 +20,16 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class SellBoxEconomy {
-    private static final ConcurrentHashMap<UUID, Integer> balances = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<UUID, Long> balances = new ConcurrentHashMap<>();
     private static Path balanceFile;
     private static volatile boolean dirty = false;
 
     private static boolean isVssEnabled() {
         return VSSIntegration.isLoaded() && SellBoxConfig.isVssCurrencyEnabled();
+    }
+
+    private static boolean isSdmEnabled() {
+        return SDMShopIntegration.isLoaded() && SellBoxConfig.isSdmCurrencyEnabled();
     }
 
     /** Vault 经济：只有在混合端探测到 Economy 提供者、且配置开关打开时才接管 */
@@ -48,7 +54,21 @@ public class SellBoxEconomy {
         if (isVssEnabled()) {
             return VSSIntegration.getMoney(player);
         }
-        return balances.getOrDefault(player.getUUID(), 0);
+        if (isSdmEnabled()) {
+            return SDMShopIntegration.getMoney(player);
+        }
+        return (int) (balances.getOrDefault(player.getUUID(), 0L) / 100L);
+    }
+
+    public static long getBalanceCents(ServerPlayer player) {
+        if (isVaultEnabled() || isVssEnabled() || isSdmEnabled()) {
+            return (long) getBalance(player) * 100L;
+        }
+        return balances.getOrDefault(player.getUUID(), 0L);
+    }
+
+    public static double getBalanceExact(ServerPlayer player) {
+        return getBalanceCents(player) / 100.0D;
     }
 
     public static boolean hasBalance(ServerPlayer player, int amount) {
@@ -65,8 +85,19 @@ public class SellBoxEconomy {
             VSSIntegration.addMoney(player, amount);
             return;
         }
+        if (isSdmEnabled()) {
+            SDMShopIntegration.addMoney(player, amount);
+            ModPayloads.sendBalanceToPlayer(player);
+            return;
+        }
+        addBalanceExact(player, amount);
+    }
+
+    public static void addBalanceExact(ServerPlayer player, double amount) {
+        long cents = Math.round(amount * 100.0D);
+        if (cents <= 0) return;
         UUID uuid = player.getUUID();
-        balances.merge(uuid, amount, Integer::sum);
+        balances.merge(uuid, cents, Long::sum);
         dirty = true;
     }
 
@@ -79,13 +110,19 @@ public class SellBoxEconomy {
             VSSIntegration.removeMoney(player, amount);
             return true;
         }
+        if (isSdmEnabled()) {
+            SDMShopIntegration.removeMoney(player, amount);
+            ModPayloads.sendBalanceToPlayer(player);
+            return true;
+        }
         UUID uuid = player.getUUID();
-        int current = balances.getOrDefault(uuid, 0);
-        if (current < amount) return false;
-        if (current == amount) {
+        long need = (long) amount * 100L;
+        long current = balances.getOrDefault(uuid, 0L);
+        if (current < need) return false;
+        if (current == need) {
             balances.remove(uuid);
         } else {
-            balances.put(uuid, current - amount);
+            balances.put(uuid, current - need);
         }
         dirty = true;
         return true;
@@ -107,10 +144,15 @@ public class SellBoxEconomy {
             VSSIntegration.setMoney(player, amount);
             return;
         }
+        if (isSdmEnabled()) {
+            SDMShopIntegration.setMoney(player, amount);
+            ModPayloads.sendBalanceToPlayer(player);
+            return;
+        }
         if (amount == 0) {
             balances.remove(player.getUUID());
         } else {
-            balances.put(player.getUUID(), amount);
+            balances.put(player.getUUID(), (long) amount * 100L);
         }
         dirty = true;
     }
@@ -183,6 +225,9 @@ public class SellBoxEconomy {
         if (isVssEnabled()) {
             return VSSIntegration.formatMoney(amount);
         }
+        if (isSdmEnabled()) {
+            return SDMShopIntegration.formatMoney(amount);
+        }
         return String.format("%,d", amount);
     }
 
@@ -191,11 +236,13 @@ public class SellBoxEconomy {
         balances.clear();
         if (balanceFile == null || !Files.exists(balanceFile)) return;
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(balanceFile)))) {
-            int count = in.readInt();
+            int first = in.readInt();
+            boolean centsFormat = first == 0x53424C32;
+            int count = centsFormat ? in.readInt() : first;
             for (int i = 0; i < count; i++) {
                 long mostSig = in.readLong();
                 long leastSig = in.readLong();
-                int balance = in.readInt();
+                long balance = centsFormat ? in.readLong() : (long) in.readInt() * 100L;
                 if (balance > 0) {
                     balances.put(new UUID(mostSig, leastSig), balance);
                 }
@@ -218,11 +265,12 @@ public class SellBoxEconomy {
         try {
             Files.createDirectories(balanceFile.getParent());
             try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(balanceFile)))) {
+                out.writeInt(0x53424C32);
                 out.writeInt(balances.size());
                 for (var entry : balances.entrySet()) {
                     out.writeLong(entry.getKey().getMostSignificantBits());
                     out.writeLong(entry.getKey().getLeastSignificantBits());
-                    out.writeInt(entry.getValue());
+                    out.writeLong(entry.getValue());
                 }
             }
         } catch (IOException e) {

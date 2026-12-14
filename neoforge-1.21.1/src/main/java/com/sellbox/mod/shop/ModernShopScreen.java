@@ -354,6 +354,7 @@ public class ModernShopScreen extends Screen {
             int cy = gy + row * (cellH + 8);
 
             if (mx >= gx && mx <= gx + cellW && my >= cy && my <= cy + cellH) {
+                com.sellbox.mod.client.SoundUtil.productClick();
                 minecraft.setScreen(new ModernTradeConfirmScreen(this, filtered.get(i)));
                 return true;
             }

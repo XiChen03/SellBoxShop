@@ -41,6 +41,12 @@ public class ShopButton extends Button {
     }
 
     @Override
+    public void onClick(double mouseX, double mouseY) {
+        com.sellbox.mod.client.SoundUtil.buttonClick();
+        super.onClick(mouseX, mouseY);
+    }
+
+    @Override
     protected void renderWidget(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
         GuiTheme T = GuiTheme.get();
 

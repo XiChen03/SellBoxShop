@@ -48,6 +48,7 @@ public class ModNetwork {
 
     public static Map<String, Integer> clientPrices = new HashMap<>();
     public static int clientBalance = -1;
+    public static long clientBalanceCents = -1L;
     public static boolean clientConfigSynced = false;
     public static boolean clientSdmEnabled = false;
     public static boolean clientVssEnabled = false;
@@ -136,17 +137,20 @@ public class ModNetwork {
 
     // ──────────────────── Packet Records ────────────────────
 
-    public record SyncBalancePacket(int balance) {
+    public record SyncBalancePacket(long balanceCents) {
         static void encode(SyncBalancePacket msg, FriendlyByteBuf buf) {
-            buf.writeVarInt(msg.balance);
+            buf.writeLong(msg.balanceCents);
         }
 
         static SyncBalancePacket decode(FriendlyByteBuf buf) {
-            return new SyncBalancePacket(buf.readVarInt());
+            return new SyncBalancePacket(buf.readLong());
         }
 
         static void handle(SyncBalancePacket msg, Supplier<NetworkEvent.Context> ctx) {
-            ctx.get().enqueueWork(() -> clientBalance = msg.balance);
+            ctx.get().enqueueWork(() -> {
+                clientBalanceCents = msg.balanceCents;
+                clientBalance = (int) (msg.balanceCents / 100L);
+            });
             ctx.get().setPacketHandled(true);
         }
     }
@@ -1811,7 +1815,7 @@ public class ModNetwork {
     }
 
     public static void sendBalanceToPlayer(ServerPlayer player) {
-        int balance = SellBoxEconomy.getBalance(player);
+        long balance = SellBoxEconomy.getBalanceCents(player);
         sendToPlayer(player, new SyncBalancePacket(balance));
     }
 

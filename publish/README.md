@@ -22,15 +22,18 @@ publish/
 
 | 平台 | 版本 | 状态 |
 |---|---|---|
-| GitHub | 1.6.0 | 已发布 |
-| CurseForge | 1.6.0 | 已上传（文件 ID `10194566` / `10194570`） |
-| Modrinth | 1.6.0 | 已发布（版本 ID `aixls2qK` / `BoQRvGPR`） |
+| GitHub | 1.6.1 | 已发布 |
+| CurseForge | 1.6.1 | 已上传（文件 ID `10295242` / `10295248`） |
+| Modrinth | 1.6.1 | 已发布（版本 ID `CdKZ2q8V` / `f9pjoNMF`） |
 
-## 1.6.0 内容
+## 1.6.1 内容
 
-- 自定义 UI 图片皮肤系统
-- 默认素材目录 `assets/sellbox/textures/gui/ui/`
-- 完整用法见 `publish/changelog/1.6.0.md`
+- 聊天栏图片预览
+- 右侧单图卡片、时间、预览按钮
+- 双击大图、悬浮 URL、右键复制
+- 支持 PNG/JPEG/GIF/BMP/TGA，单图上限 30 MB
+- `/sellboximg on|off|toggle` 开关
+- 完整说明见 `publish/changelog/1.6.1.md`
 
 ## 下次发布流程
 

@@ -566,7 +566,7 @@ public class PlayerShopScreen extends Screen {
                     ItemStack offerStack = entry.createBarterOfferStack();
                     priceStr = offerStack.isEmpty() ? "?" : offerStack.getHoverName().getString();
                 } else {
-                    priceStr = "¥" + entry.price();
+                    priceStr = "¥" + com.sellbox.mod.util.MoneyFormat.format(entry.price());
                 }
                 FontUtil.drawAutoFitCentered(guiGraphics, this.font, priceStr, x + gridSpacingX / 2, y + gridSpacingY - 10, gridSpacingX - 4, T.textPrice);
             }
@@ -669,7 +669,7 @@ public class PlayerShopScreen extends Screen {
                         preview = offerName + " x" + offerQ + " → " + itemName + " x" + goodsQ;
                     } else {
                         int qty = entry.quantity();
-                        preview = "¥" + entry.price() + " → " + itemName + (qty > 1 ? " x" + qty : "");
+                        preview = "¥" + com.sellbox.mod.util.MoneyFormat.format(entry.price()) + " → " + itemName + (qty > 1 ? " x" + qty : "");
                     }
                     java.util.List<Component> lines = new java.util.ArrayList<>(java.util.List.of(
                             entry.getDisplayName(),

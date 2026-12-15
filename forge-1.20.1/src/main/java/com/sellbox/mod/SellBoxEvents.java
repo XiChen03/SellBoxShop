@@ -186,18 +186,19 @@ public class SellBoxEvents {
                     BlockPos curPos = p.blockPosition();
                     BlockPos lastPos = lastPlayerPos.get(uid);
                     if (lastPos != null && !curPos.equals(lastPos)) {
-                        int bal = SellBoxConfig.getPendingBalance(uid);
-                        int amount = 0;
-                        if (bal > 0) {
+                        long balCents = SellBoxConfig.getPendingBalance(uid);
+                        long amountCents = 0L;
+                        if (balCents > 0) {
                             // 先扣减并落盘，扣成功再入账：崩溃窗口内不会重复发放
-                            int collected = SellBoxConfig.deductPendingBalance(uid, bal);
+                            long collected = SellBoxConfig.deductPendingBalance(uid, balCents);
                             if (collected > 0) {
-                                SellBoxEconomy.addBalance(p, collected);
+                                SellBoxEconomy.addBalanceCents(p, collected);
                                 ModNetwork.sendBalanceToPlayer(p);
-                                amount = collected;
+                                amountCents = collected;
                             }
                         }
-                        p.displayClientMessage(Component.translatable("message.sellbox.offline_earnings", amount), false);
+                        p.displayClientMessage(Component.translatable("message.sellbox.offline_earnings",
+                                com.sellbox.mod.util.MoneyFormat.formatCents(amountCents)), false);
                         it.remove();
                         lastPlayerPos.remove(uid);
                     } else {

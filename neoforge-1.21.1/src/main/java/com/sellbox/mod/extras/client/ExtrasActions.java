@@ -1,6 +1,7 @@
 package com.sellbox.mod.extras.client;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
 import com.sellbox.mod.extras.ExtrasConfigFile;
 import com.sellbox.mod.extras.ExtrasItems;
 import net.minecraft.world.item.ItemStack;
@@ -200,12 +201,24 @@ public final class ExtrasActions {
 
     /** 给玩家发邮件（手持物品会作为附件） */
     public static void adminMailSend(String target, String title, String content, long money) {
+        adminMailSend(target, title, content, money, java.util.Set.of());
+    }
+
+    public static void adminMailSend(String target, String title, String content, long money,
+                                     java.util.Set<Integer> slots) {
         JsonObject o = base("admin_mail_send");
         o.addProperty("target", target);
         o.addProperty("title", title);
         o.addProperty("content", content);
         o.addProperty("money", money);
+        o.add("slots", slotArray(slots));
         send(o);
+    }
+
+    private static JsonArray slotArray(java.util.Set<Integer> slots) {
+        JsonArray a = new JsonArray();
+        if (slots != null) for (Integer s : slots) a.add(s);
+        return a;
     }
 
     // ════════════════════════════════════════════
@@ -214,12 +227,18 @@ public final class ExtrasActions {
 
     /** 玩家 → 玩家发邮件（可选手持物附件 + 可选金币） */
     public static void mailSend(String target, String title, String content, long money, boolean attach) {
+        mailSend(target, title, content, money, attach, java.util.Set.of());
+    }
+
+    public static void mailSend(String target, String title, String content, long money, boolean attach,
+                                java.util.Set<Integer> slots) {
         JsonObject o = base("mail_send");
         o.addProperty("target", target);
         o.addProperty("title", title);
         o.addProperty("content", content);
         o.addProperty("money", money);
         o.addProperty("attach", attach);
+        o.add("slots", slotArray(slots));
         send(o);
     }
 
@@ -363,7 +382,7 @@ public final class ExtrasActions {
         send(o);
     }
 
-    public static void adminCratePrice(String crateId, long price) {
+    public static void adminCratePrice(String crateId, double price) {
         JsonObject o = base("admin_crate_price");
         o.addProperty("crate", crateId);
         o.addProperty("price", price);
@@ -371,7 +390,7 @@ public final class ExtrasActions {
     }
 
     /** 管理：同时保存箱名和单价 */
-    public static void adminCrateUpdate(String crateId, String name, long price) {
+    public static void adminCrateUpdate(String crateId, String name, double price) {
         JsonObject o = base("admin_crate_update");
         o.addProperty("crate", crateId);
         o.addProperty("name", name);

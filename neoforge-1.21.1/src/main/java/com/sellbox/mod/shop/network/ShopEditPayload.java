@@ -18,7 +18,7 @@ public record ShopEditPayload(
         String category,
         String extraData,
         String tradeType,
-        int price,
+        double price,
         int index,
         boolean requireOp,
         String icon,
@@ -39,25 +39,25 @@ public record ShopEditPayload(
 
     public static final Type<ShopEditPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SellBoxMod.MODID, "shop_edit"));
 
-    public ShopEditPayload(String action, String category, String extraData, String tradeType, int price, int index,
+    public ShopEditPayload(String action, String category, String extraData, String tradeType, double price, int index,
                            boolean requireOp, String icon, int quantity, String customName) {
         this(action, category, extraData, tradeType, price, index, requireOp, icon, quantity, customName, null, 1, false, null, false, null, false);
     }
 
-    public ShopEditPayload(String action, String category, String extraData, String tradeType, int price, int index,
+    public ShopEditPayload(String action, String category, String extraData, String tradeType, double price, int index,
                            boolean requireOp, String icon, int quantity, String customName,
                            @Nullable String barterItemId, int barterItemQty) {
         this(action, category, extraData, tradeType, price, index, requireOp, icon, quantity, customName, barterItemId, barterItemQty, false, null, false, null, false);
     }
 
-    public ShopEditPayload(String action, String category, String extraData, String tradeType, int price, int index,
+    public ShopEditPayload(String action, String category, String extraData, String tradeType, double price, int index,
                            boolean requireOp, String icon, int quantity, String customName,
                            @Nullable String barterItemId, int barterItemQty,
                            boolean strictMatch, @Nullable String nbt) {
         this(action, category, extraData, tradeType, price, index, requireOp, icon, quantity, customName, barterItemId, barterItemQty, strictMatch, nbt, false, null, false);
     }
 
-    public ShopEditPayload(String action, String category, String extraData, String tradeType, int price, int index,
+    public ShopEditPayload(String action, String category, String extraData, String tradeType, double price, int index,
                            boolean requireOp, String icon, int quantity, String customName,
                            @Nullable String barterItemId, int barterItemQty,
                            boolean strictMatch, @Nullable String nbt,
@@ -72,7 +72,7 @@ public record ShopEditPayload(
             String category = buf.readUtf();
             String extraData = buf.readUtf();
             String tradeType = buf.readUtf();
-            int price = buf.readVarInt();
+            double price = buf.readDouble();
             int index = buf.readVarInt();
             boolean requireOp = buf.readBoolean();
             String icon = buf.readUtf();
@@ -97,7 +97,7 @@ public record ShopEditPayload(
             buf.writeUtf(safe(value.category));
             buf.writeUtf(safe(value.extraData));
             buf.writeUtf(safe(value.tradeType));
-            buf.writeVarInt(value.price);
+            buf.writeDouble(value.price);
             buf.writeVarInt(value.index);
             buf.writeBoolean(value.requireOp);
             buf.writeUtf(safe(value.icon));
@@ -157,7 +157,7 @@ public record ShopEditPayload(
                     ResourceLocation goodsId = ResourceLocation.tryParse(payload.extraData());
                     ResourceLocation offerId = payload.barterItemId() != null ? ResourceLocation.tryParse(payload.barterItemId()) : null;
                     if (goodsId != null && offerId != null) {
-                        int goodsQty = payload.price() > 0 ? payload.price() : 1;
+                        int goodsQty = payload.price() > 0 ? (int) Math.round(payload.price()) : 1;
                         int offerQty = payload.quantity() > 0 ? payload.quantity() : 1;
                         // ShopEntry: itemId=goodsId(商品物), price=0(无意义), entryType="barter", quantity=goodsQty(商品数量),
                         // barterItemId=offerId(出价物), barterItemQty=offerQty(出价数量),

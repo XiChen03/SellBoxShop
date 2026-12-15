@@ -131,7 +131,7 @@ public class AddCommandScreen extends Screen {
         int priceW = (int) Math.round(80 * sf);
         priceBox = new EditBox(font, GuiDraw.innerTextX(lx), GuiDraw.innerTextY(priceBoxY, boxH), GuiDraw.innerWidth(priceW), boxH - 2, Component.literal(""));
         priceBox.setBordered(false);
-        priceBox.setFilter(s -> s.matches("\\d*"));
+        priceBox.setFilter(s -> s.matches("\\d*(\\.\\d*)?"));
         if (editEntry != null) priceBox.setValue(String.valueOf(editEntry.price()));
         addRenderableWidget(priceBox);
 
@@ -197,8 +197,9 @@ public class AddCommandScreen extends Screen {
     private void save() {
         String cmd = commandBox.getValue().trim();
         if (cmd.isEmpty()) return;
-        int price;
-        try { price = Integer.parseInt(priceBox.getValue()); if (price < 0) price = 0; }
+        double price;
+        try { price = Double.parseDouble(priceBox.getValue()); if (price < 0) price = 0;
+            price = com.sellbox.mod.util.MoneyFormat.normalize(price); }
         catch (NumberFormatException e) { return; }
         ResourceLocation icon = ResourceLocation.tryParse(iconBox.getValue().trim());
         if (icon == null) icon = ResourceLocation.withDefaultNamespace("command_block");

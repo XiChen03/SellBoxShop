@@ -132,6 +132,8 @@ public class ExtrasScreen extends Screen {
     EditBox cpTargetBox, cpTitleBox, cpContentBox, cpMoneyBox;
     /** 是否附带手持物 */
     boolean composeAttach = true;
+    /** 从背包选择的附件槽位（0-35） */
+    public final java.util.Set<Integer> composeAttachSlots = new java.util.HashSet<>();
     /** 写邮件面板·收件人好友选择下拉 */
     boolean composePickerOpen = false;
     int composePickerScroll = 0;
@@ -139,6 +141,8 @@ public class ExtrasScreen extends Screen {
     // ── 管理页·发邮件：群发开关 ──
     boolean adminToAll = false;
     boolean adminWelcome = false;
+    /** 管理发邮件：从背包选择的附件槽位（0-35） */
+    public final java.util.Set<Integer> adminAttachSlots = new java.util.HashSet<>();
     /** 管理·发邮件：在线玩家下拉 */
     boolean adminTargetPickerOpen = false;
     int adminTargetPickerScroll = 0;
@@ -362,6 +366,7 @@ public class ExtrasScreen extends Screen {
             // 开箱：箱名 + 价格 + 概率/品质 + 保底；同样用当前箱体预填
             adminCrateNameBox = makeBoxAt(l + 30, top + CRATE_NAME_Y, 80, 14, "name", 32);
             adminCratePriceBox = makeBoxAt(l + 136, top + CRATE_NAME_Y, 50, 14, "0", 16);
+            adminCratePriceBox.setFilter(s -> s.matches("\\d*(\\.\\d*)?"));
             adminChanceBox = makeBoxAt(l + 30, top + CRATE_DROP_Y, 56, 14, "1.0", 10);
             adminPityCountBox = makeBoxAt(l + 152, top + CRATE_PITY_Y, 40, 14, "20", 6);
             adminRarityValue = "rare";
@@ -512,7 +517,11 @@ public class ExtrasScreen extends Screen {
 
         g.drawString(font, ExtrasUi.tr("extras.title"), 10, 8, T.textTitle, GuiDraw.shadow());
 
-        String bal = ExtrasUi.tr("extras.balance", ExtrasClientState.balance);
+        long balCents = com.sellbox.mod.network.ModPayloads.clientBalanceCents >= 0
+                ? com.sellbox.mod.network.ModPayloads.clientBalanceCents
+                : (long) ExtrasClientState.balance * 100L;
+        String bal = ExtrasUi.tr("extras.balance",
+                com.sellbox.mod.util.MoneyFormat.formatCents(balCents));
         int bw = font.width(bal);
         // 右上角：余额 + 关闭按钮（×）
         g.drawString(font, bal, DESIGN_W - bw - 28, 8, T.textTotal, GuiDraw.shadow());
@@ -681,6 +690,7 @@ public class ExtrasScreen extends Screen {
         for (int i = hitRects.size() - 1; i >= 0; i--) {
             int[] r = hitRects.get(i);
             if (lx >= r[0] && lx < r[0] + r[2] && ly >= r[1] && ly < r[1] + r[3]) {
+                com.sellbox.mod.client.SoundUtil.buttonClick();
                 hitActions.get(i).run();
                 return true;
             }
@@ -770,6 +780,11 @@ public class ExtrasScreen extends Screen {
 
             // 服务端确认成功后再关闭/清空表单；失败时保留玩家输入，避免白打一遍字
             if (ExtrasClientState.lastOk) {
+                if ("mail_send".equals(ExtrasClientState.lastAction)
+                        || "admin_mail_send".equals(ExtrasClientState.lastAction)) {
+                    composeAttachSlots.clear();
+                    adminAttachSlots.clear();
+                }
                 if ("mail_send".equals(ExtrasClientState.lastAction) && composeOpen) {
                     composeOpen = false;
                     composePickerOpen = false;

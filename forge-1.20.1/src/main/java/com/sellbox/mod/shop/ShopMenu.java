@@ -44,7 +44,7 @@ public class ShopMenu extends AbstractContainerMenu {
     public void handleTrade(ShopEntry entry, int quantity) {
         if (!(player instanceof ServerPlayer serverPlayer)) return;
 
-        int totalPrice = entry.price() * quantity;
+        long totalPriceCents = com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantity;
 
         if ("barter".equals(entry.entryType()) && entry.barterItemId() != null) {
             int offerQtyPerUnit = Math.max(1, entry.barterItemQty());
@@ -87,7 +87,7 @@ public class ShopMenu extends AbstractContainerMenu {
         }
 
         if ("command".equals(entry.entryType())) {
-            if (!SellBoxEconomy.tryDeductBalance(serverPlayer, totalPrice)) return;
+            if (!SellBoxEconomy.tryDeductBalanceCents(serverPlayer, totalPriceCents)) return;
             ModNetwork.sendBalanceToPlayer(serverPlayer);
             if (entry.requireOp()) {
                 serverPlayer.getServer().getCommands().performPrefixedCommand(
@@ -104,7 +104,7 @@ public class ShopMenu extends AbstractContainerMenu {
         }
 
         if ("xp".equals(entry.entryType())) {
-            if (!SellBoxEconomy.tryDeductBalance(serverPlayer, totalPrice)) return;
+            if (!SellBoxEconomy.tryDeductBalanceCents(serverPlayer, totalPriceCents)) return;
             ModNetwork.sendBalanceToPlayer(serverPlayer);
             int xpPerBottle;
             try { xpPerBottle = Integer.parseInt(entry.extraData()); } catch (NumberFormatException e) { return; }
@@ -114,7 +114,7 @@ public class ShopMenu extends AbstractContainerMenu {
         }
 
         if (entry.tradeType() == ShopEntry.TradeType.BUY) {
-            if (!SellBoxEconomy.tryDeductBalance(serverPlayer, totalPrice)) return;
+            if (!SellBoxEconomy.tryDeductBalanceCents(serverPlayer, totalPriceCents)) return;
             ModNetwork.sendBalanceToPlayer(serverPlayer);
             ItemStack template = entry.createStack();
             int totalItems = quantity * entry.quantity();
@@ -148,9 +148,9 @@ public class ShopMenu extends AbstractContainerMenu {
                 }
             }
             int actualQty = toSell / qtyPerUnit;
-            int earned = entry.price() * actualQty;
-            if (earned > 0) {
-                SellBoxEconomy.addBalance(serverPlayer, earned);
+            long earnedCents = com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * actualQty;
+            if (earnedCents > 0) {
+                SellBoxEconomy.addBalanceCents(serverPlayer, earnedCents);
                 ModNetwork.sendBalanceToPlayer(serverPlayer);
             }
         }

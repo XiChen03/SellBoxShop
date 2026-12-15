@@ -9,10 +9,10 @@ public record ShopTradeRecipe(
     String tradeTypeLabel,
     String extraInfo,
     String categoryName,
-    int priceAmount,
+    double priceAmount,
     boolean hideTooltip
 ) {
-    public ShopTradeRecipe(ItemStack input, ItemStack output, String tradeTypeLabel, String extraInfo, String categoryName, int priceAmount, boolean hideTooltip) {
+    public ShopTradeRecipe(ItemStack input, ItemStack output, String tradeTypeLabel, String extraInfo, String categoryName, double priceAmount, boolean hideTooltip) {
         this(List.of(input), List.of(output), tradeTypeLabel, extraInfo, categoryName, priceAmount, hideTooltip);
     }
 }

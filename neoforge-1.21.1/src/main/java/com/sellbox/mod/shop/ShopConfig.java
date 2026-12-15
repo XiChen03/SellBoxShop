@@ -169,7 +169,12 @@ public class ShopConfig {
                     if (itemId == null) continue;
                     ShopEntry.TradeType tradeType = ShopEntry.TradeType.valueOf(
                             ((String) item.get("trade_type")).toUpperCase());
-                    int price = ((Number) item.get("price")).intValue();
+                    double price;
+                    try {
+                        price = ((Number) item.get("price")).doubleValue();
+                    } catch (Exception e) {
+                        price = 0.0D;
+                    }
                     String entryType = item.containsKey("entry_type") ? (String) item.get("entry_type") : "item";
                     String extraData = item.containsKey("extra_data") ? (String) item.get("extra_data") : "";
                     boolean requireOp = item.containsKey("require_op") && Boolean.parseBoolean(item.get("require_op").toString());

@@ -40,7 +40,7 @@ public class ModPayloads {
     public static final ResourceLocation SYNC_BALANCE_ID = ResourceLocation.fromNamespaceAndPath(SellBoxMod.MODID, "sync_balance");
     public static final ResourceLocation REQUEST_BALANCE_ID = ResourceLocation.fromNamespaceAndPath(SellBoxMod.MODID, "request_balance");
 
-    public static Map<String, Integer> clientPrices = new HashMap<>();
+    public static Map<String, Double> clientPrices = new HashMap<>();
     public static int clientBalance = -1;
     public static long clientBalanceCents = -1L;
     public static boolean clientConfigSynced = false;
@@ -94,22 +94,22 @@ public class ModPayloads {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    public record SyncAllPricesPayload(Map<String, Integer> prices) implements CustomPacketPayload {
+    public record SyncAllPricesPayload(Map<String, Double> prices) implements CustomPacketPayload {
         public static final Type<SyncAllPricesPayload> TYPE = new Type<>(SYNC_ALL_PRICES_ID);
 
         public static final StreamCodec<FriendlyByteBuf, SyncAllPricesPayload> CODEC = StreamCodec.of(
                 (buf, payload) -> {
                     buf.writeVarInt(payload.prices.size());
-                    for (Map.Entry<String, Integer> entry : payload.prices.entrySet()) {
+                    for (Map.Entry<String, Double> entry : payload.prices.entrySet()) {
                         buf.writeUtf(safe(entry.getKey()));
-                        buf.writeVarInt(entry.getValue());
+                        buf.writeDouble(entry.getValue());
                     }
                 },
                 buf -> {
                     int size = buf.readVarInt();
-                    Map<String, Integer> map = new HashMap<>(size);
+                    Map<String, Double> map = new HashMap<>(size);
                     for (int i = 0; i < size; i++) {
-                        map.put(buf.readUtf(), buf.readVarInt());
+                        map.put(buf.readUtf(), buf.readDouble());
                     }
                     return new SyncAllPricesPayload(map);
                 }
@@ -254,13 +254,13 @@ public class ModPayloads {
     }
 
     public static void sendAllPricesToPlayer(net.minecraft.server.level.ServerPlayer player) {
-        Map<Item, Integer> prices = SellBoxConfig.getAllPrices();
-        Map<String, Integer> stringPrices = new HashMap<>();
-        for (Map.Entry<Item, Integer> entry : prices.entrySet()) {
+        Map<Item, Double> prices = SellBoxConfig.getAllPrices();
+        Map<String, Double> stringPrices = new HashMap<>();
+        for (Map.Entry<Item, Double> entry : prices.entrySet()) {
             stringPrices.put(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), entry.getValue());
         }
         // NBT 精确价也必须同步，否则刚进服时 tooltip 只拿到基础价
-        for (Map.Entry<String, Integer> entry : SellBoxConfig.getAllPricesNbt().entrySet()) {
+        for (Map.Entry<String, Double> entry : SellBoxConfig.getAllPricesNbt().entrySet()) {
             stringPrices.put(entry.getKey(), entry.getValue());
         }
         PacketDistributor.sendToPlayer(player, new SyncAllPricesPayload(stringPrices));
@@ -276,11 +276,11 @@ public class ModPayloads {
     }
 
     public static void broadcastAllPrices(net.minecraft.server.MinecraftServer server) {
-        Map<String, Integer> stringPrices = new HashMap<>();
-        for (Map.Entry<Item, Integer> entry : SellBoxConfig.getAllPrices().entrySet()) {
+        Map<String, Double> stringPrices = new HashMap<>();
+        for (Map.Entry<Item, Double> entry : SellBoxConfig.getAllPrices().entrySet()) {
             stringPrices.put(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), entry.getValue());
         }
-        for (Map.Entry<String, Integer> entry : SellBoxConfig.getAllPricesNbt().entrySet()) {
+        for (Map.Entry<String, Double> entry : SellBoxConfig.getAllPricesNbt().entrySet()) {
             stringPrices.put(entry.getKey(), entry.getValue());
         }
         SyncAllPricesPayload payload = new SyncAllPricesPayload(stringPrices);

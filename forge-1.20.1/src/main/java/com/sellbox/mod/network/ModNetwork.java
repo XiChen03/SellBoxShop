@@ -46,7 +46,7 @@ public class ModNetwork {
 
     private static int packetId = 0;
 
-    public static Map<String, Integer> clientPrices = new HashMap<>();
+    public static Map<String, Double> clientPrices = new HashMap<>();
     public static int clientBalance = -1;
     public static long clientBalanceCents = -1L;
     public static boolean clientConfigSynced = false;
@@ -155,20 +155,20 @@ public class ModNetwork {
         }
     }
 
-    public record SyncAllPricesPacket(Map<String, Integer> prices) {
+    public record SyncAllPricesPacket(Map<String, Double> prices) {
         static void encode(SyncAllPricesPacket msg, FriendlyByteBuf buf) {
             buf.writeVarInt(msg.prices.size());
             for (var entry : msg.prices.entrySet()) {
                 buf.writeUtf(entry.getKey());
-                buf.writeVarInt(entry.getValue());
+                buf.writeDouble(entry.getValue());
             }
         }
 
         static SyncAllPricesPacket decode(FriendlyByteBuf buf) {
             int size = buf.readVarInt();
-            Map<String, Integer> map = new HashMap<>(size);
+            Map<String, Double> map = new HashMap<>(size);
             for (int i = 0; i < size; i++) {
-                map.put(buf.readUtf(), buf.readVarInt());
+                map.put(buf.readUtf(), buf.readDouble());
             }
             return new SyncAllPricesPacket(map);
         }
@@ -183,20 +183,20 @@ public class ModNetwork {
         }
     }
 
-    public record SetPricesPacket(Map<String, Integer> prices) {
+    public record SetPricesPacket(Map<String, Double> prices) {
         static void encode(SetPricesPacket msg, FriendlyByteBuf buf) {
             buf.writeVarInt(msg.prices.size());
             for (var entry : msg.prices.entrySet()) {
                 buf.writeUtf(entry.getKey());
-                buf.writeVarInt(entry.getValue());
+                buf.writeDouble(entry.getValue());
             }
         }
 
         static SetPricesPacket decode(FriendlyByteBuf buf) {
             int size = buf.readVarInt();
-            Map<String, Integer> map = new HashMap<>(size);
+            Map<String, Double> map = new HashMap<>(size);
             for (int i = 0; i < size; i++) {
-                map.put(buf.readUtf(), buf.readVarInt());
+                map.put(buf.readUtf(), buf.readDouble());
             }
             return new SetPricesPacket(map);
         }
@@ -307,14 +307,14 @@ public class ModNetwork {
             ResourceLocation itemId,
             ShopEntry.TradeType tradeType,
             int quantity,
-            int totalPrice
+            double totalPrice
     ) {
         static void encode(TradePacket msg, FriendlyByteBuf buf) {
             buf.writeUtf(msg.category);
             buf.writeResourceLocation(msg.itemId);
             buf.writeUtf(msg.tradeType().name());
             buf.writeVarInt(msg.quantity);
-            buf.writeVarInt(msg.totalPrice);
+            buf.writeDouble(msg.totalPrice);
         }
 
         static TradePacket decode(FriendlyByteBuf buf) {
@@ -322,7 +322,7 @@ public class ModNetwork {
             ResourceLocation itemId = buf.readResourceLocation();
             ShopEntry.TradeType tradeType = ShopEntry.TradeType.valueOf(buf.readUtf());
             int quantity = buf.readVarInt();
-            int totalPrice = buf.readVarInt();
+            double totalPrice = buf.readDouble();
             return new TradePacket(category, itemId, tradeType, quantity, totalPrice);
         }
 
@@ -333,11 +333,12 @@ public class ModNetwork {
                 ShopEntry entry = null;
                 List<ShopEntry> entries = ShopConfig.getCategory(msg.category());
                 if (entries != null && msg.quantity() > 0) {
-                    int price = msg.totalPrice() / msg.quantity();
+                    // 用「分」比较总价，避免 double 除法误差导致匹配失败
+                    long totalCents = com.sellbox.mod.util.MoneyFormat.toCents(msg.totalPrice());
                     for (ShopEntry e : entries) {
                         if (e.itemId().equals(msg.itemId())
                                 && e.tradeType() == msg.tradeType()
-                                && e.price() == price) {
+                                && com.sellbox.mod.util.MoneyFormat.toCents(e.price()) * msg.quantity() == totalCents) {
                             entry = e;
                             break;
                         }
@@ -369,7 +370,8 @@ public class ModNetwork {
     }
 
     public static void executeTrade(ServerPlayer player, String category, ShopEntry entry, int quantity) {
-        int totalPrice = entry.price() * quantity;
+        // 价格以「分」精度计算：单价先换算成分，再乘数量，避免 double 直接截断
+        long totalPriceCents = com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantity;
 
         // 交易限量：先于一切扣款/发货校验，请求次数超过剩余额度直接拒绝
         if (entry.hasTradeLimit()) {
@@ -383,7 +385,7 @@ public class ModNetwork {
         }
 
         if ("command".equals(entry.entryType())) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
             }
@@ -405,7 +407,7 @@ public class ModNetwork {
         }
 
         if ("xp".equals(entry.entryType())) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
             }
@@ -414,9 +416,9 @@ public class ModNetwork {
             try { xpPerBottle = Integer.parseInt(entry.extraData()); } catch (NumberFormatException e) { return; }
             player.giveExperiencePoints(xpPerBottle * quantity);
             com.sellbox.mod.extras.ExtrasMailbox.record(player, "buy", com.sellbox.mod.extras.ExtrasMailbox.SRC_SHOP, entry.itemId().toString(),
-                    quantity * entry.quantity(), totalPrice);
+                    quantity * entry.quantity(), totalPriceCents);
             com.sellbox.mod.extras.ExtrasNotices.buy(player, "extras.notice.buy.title", new Object[0],
-                    "extras.notice.buy.text", new Object[]{quantity * entry.quantity(), totalPrice});
+                    "extras.notice.buy.text", new Object[]{quantity * entry.quantity(), com.sellbox.mod.util.MoneyFormat.formatCents(totalPriceCents)});
             settle(player, category, entry, quantity);
             sendActionMessage(player, "message.sellbox.trade_success_buy");
             return;
@@ -472,7 +474,7 @@ public class ModNetwork {
         }
 
         if (entry.tradeType() == ShopEntry.TradeType.BUY) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
             }
@@ -489,9 +491,9 @@ public class ModNetwork {
                 totalItems -= chunk;
             }
             com.sellbox.mod.extras.ExtrasMailbox.record(player, "buy", com.sellbox.mod.extras.ExtrasMailbox.SRC_SHOP, entry.itemId().toString(),
-                    quantity * entry.quantity(), totalPrice);
+                    quantity * entry.quantity(), totalPriceCents);
             com.sellbox.mod.extras.ExtrasNotices.buy(player, "extras.notice.buy.title", new Object[0],
-                    "extras.notice.buy.text", new Object[]{quantity * entry.quantity(), totalPrice});
+                    "extras.notice.buy.text", new Object[]{quantity * entry.quantity(), com.sellbox.mod.util.MoneyFormat.formatCents(totalPriceCents)});
             settle(player, category, entry, quantity);
             sendActionMessage(player, "message.sellbox.trade_success_buy");
         } else if (entry.tradeType() == ShopEntry.TradeType.SELL) {
@@ -519,15 +521,16 @@ public class ModNetwork {
                     toRemoveSell -= r;
                 }
             }
-            int earned = entry.price() * actualQty;
-            if (earned > 0) {
-                SellBoxEconomy.addBalance(player, earned);
+            double earnedExact = entry.price() * actualQty;
+            long earnedCents = com.sellbox.mod.util.MoneyFormat.toCents(earnedExact);
+            if (earnedCents > 0) {
+                SellBoxEconomy.addBalanceCents(player, earnedCents);
                 sendBalanceToPlayer(player);
             }
             com.sellbox.mod.extras.ExtrasMailbox.record(player, "sale", com.sellbox.mod.extras.ExtrasMailbox.SRC_SHOP, entry.itemId().toString(),
-                    actualQty * qtyPerUnit, earned);
+                    actualQty * qtyPerUnit, earnedCents);
             com.sellbox.mod.extras.ExtrasNotices.sale(player, "extras.notice.sale.title", new Object[0],
-                    "extras.notice.sale.text", new Object[]{actualQty * qtyPerUnit, earned});
+                    "extras.notice.sale.text", new Object[]{actualQty * qtyPerUnit, com.sellbox.mod.util.MoneyFormat.formatCents(earnedCents)});
             settle(player, category, entry, actualQty);
             sendActionMessage(player, "message.sellbox.trade_success_sell");
         }
@@ -538,7 +541,7 @@ public class ModNetwork {
             String category,
             String extraData,
             String tradeType,
-            int price,
+            double price,
             int index,
             boolean requireOp,
             String icon,
@@ -551,16 +554,16 @@ public class ModNetwork {
             @Nullable String barterNbt,
             boolean barterStrictMatch
     ) {
-        public ShopEditPacket(String action, String category, String extraData, String tradeType, int price, int index,
+        public ShopEditPacket(String action, String category, String extraData, String tradeType, double price, int index,
                                boolean requireOp, String icon, int quantity, String customName) {
             this(action, category, extraData, tradeType, price, index, requireOp, icon, quantity, customName, null, 1, null, false, null, false);
         }
-        public ShopEditPacket(String action, String category, String extraData, String tradeType, int price, int index,
+        public ShopEditPacket(String action, String category, String extraData, String tradeType, double price, int index,
                                boolean requireOp, String icon, int quantity, String customName,
                                String barterItemId, int barterItemQty) {
             this(action, category, extraData, tradeType, price, index, requireOp, icon, quantity, customName, barterItemId, barterItemQty, null, false, null, false);
         }
-        public ShopEditPacket(String action, String category, String extraData, String tradeType, int price, int index,
+        public ShopEditPacket(String action, String category, String extraData, String tradeType, double price, int index,
                                boolean requireOp, String icon, int quantity, String customName,
                                String barterItemId, int barterItemQty,
                                @Nullable String nbt, boolean strictMatch) {
@@ -571,7 +574,7 @@ public class ModNetwork {
             buf.writeUtf(msg.category);
             buf.writeUtf(msg.extraData);
             buf.writeUtf(msg.tradeType);
-            buf.writeVarInt(msg.price);
+            buf.writeDouble(msg.price);
             buf.writeVarInt(msg.index);
             buf.writeBoolean(msg.requireOp);
             buf.writeUtf(msg.icon);
@@ -590,7 +593,7 @@ public class ModNetwork {
             String category = buf.readUtf();
             String extraData = buf.readUtf();
             String tradeType = buf.readUtf();
-            int price = buf.readVarInt();
+            double price = buf.readDouble();
             int index = buf.readVarInt();
             boolean requireOp = buf.readBoolean();
             String icon = buf.readUtf();
@@ -633,7 +636,7 @@ public class ModNetwork {
             for (ShopEntry e : msg.entries) {
                 buf.writeUtf(e.itemId().toString());
                 buf.writeUtf(e.tradeType().name());
-                buf.writeVarInt(e.price());
+                buf.writeDouble(e.price());
                 buf.writeUtf(e.entryType());
                 buf.writeUtf(e.extraData());
                 buf.writeBoolean(e.requireOp());
@@ -680,7 +683,7 @@ public class ModNetwork {
             for (int i = 0; i < count; i++) {
                 ResourceLocation itemId = new ResourceLocation(buf.readUtf());
                 ShopEntry.TradeType tt = ShopEntry.TradeType.valueOf(buf.readUtf());
-                int pr = buf.readVarInt();
+                double pr = buf.readDouble();
                 String et = buf.readUtf();
                 String ed = buf.readUtf();
                 boolean ro = buf.readBoolean();
@@ -790,14 +793,14 @@ public class ModNetwork {
             UUID shopOwnerUUID,
             ResourceLocation itemId,
             int quantity,
-            int pricePerUnit,
+            double pricePerUnit,
             BlockPos marketPos
     ) {
         static void encode(PlayerShopTradePacket msg, FriendlyByteBuf buf) {
             buf.writeUUID(msg.shopOwnerUUID);
             buf.writeResourceLocation(msg.itemId);
             buf.writeVarInt(msg.quantity);
-            buf.writeVarInt(msg.pricePerUnit);
+            buf.writeDouble(msg.pricePerUnit);
             buf.writeBlockPos(msg.marketPos);
         }
 
@@ -805,7 +808,7 @@ public class ModNetwork {
             UUID uuid = buf.readUUID();
             ResourceLocation itemId = buf.readResourceLocation();
             int quantity = buf.readVarInt();
-            int pricePerUnit = buf.readVarInt();
+            double pricePerUnit = buf.readDouble();
             BlockPos marketPos = buf.readBlockPos();
             return new PlayerShopTradePacket(uuid, itemId, quantity, pricePerUnit, marketPos);
         }
@@ -848,14 +851,20 @@ public class ModNetwork {
                     return;
                 }
 
-                long totalPriceLong = (long) msg.pricePerUnit() * (long) msg.quantity();
-                if (totalPriceLong <= 0 || totalPriceLong > Integer.MAX_VALUE) return;
-                int totalPrice = (int) totalPriceLong;
+                // 按「分」计算总价，避免小数价格被截断
+                long unitCents = com.sellbox.mod.util.MoneyFormat.toCents(msg.pricePerUnit());
+                long totalPriceCents;
+                try {
+                    totalPriceCents = Math.multiplyExact(unitCents, (long) msg.quantity());
+                } catch (ArithmeticException e) {
+                    return;
+                }
+                if (totalPriceCents <= 0) return;
 
                 if (entry.tradeType() == ShopEntry.TradeType.SELL) {
-                    handleSell(msg, buyer, sellerMarket, entry, shopInfo, totalPrice);
+                    handleSell(msg, buyer, sellerMarket, entry, shopInfo, totalPriceCents);
                 } else {
-                    handleBuy(msg, buyer, sellerMarket, entry, shopInfo, totalPrice);
+                    handleBuy(msg, buyer, sellerMarket, entry, shopInfo, totalPriceCents);
                 }
             });
             ctx.get().setPacketHandled(true);
@@ -1079,8 +1088,8 @@ public class ModNetwork {
             sendActionMessage(buyer, "message.sellbox.trade_success_barter");
         }
 
-        private static void handleSell(PlayerShopTradePacket msg, ServerPlayer buyer, MarketBlockEntity market, ShopEntry entry, PlayerShopConfig.PlayerShopInfo shopInfo, int totalPrice) {
-            if (!SellBoxEconomy.tryDeductBalance(buyer, totalPrice)) {
+        private static void handleSell(PlayerShopTradePacket msg, ServerPlayer buyer, MarketBlockEntity market, ShopEntry entry, PlayerShopConfig.PlayerShopInfo shopInfo, long totalPriceCents) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(buyer, totalPriceCents)) {
                 sendCloseScreen(buyer, "message.sellbox.not_enough_money");
                 return;
             }
@@ -1099,7 +1108,7 @@ public class ModNetwork {
             }
             int maxUnits = availableCount / qtyPerUnit;
             if (maxUnits <= 0) {
-                SellBoxEconomy.addBalance(buyer, totalPrice);
+                SellBoxEconomy.addBalanceCents(buyer, totalPriceCents);
                 sendBalanceToPlayer(buyer);
                 sendCloseScreen(buyer, "message.sellbox.not_enough_stock");
                 return;
@@ -1123,27 +1132,28 @@ public class ModNetwork {
 
             int actualGiven = toTake - remaining;
             if (actualGiven <= 0) {
-                SellBoxEconomy.addBalance(buyer, totalPrice);
+                SellBoxEconomy.addBalanceCents(buyer, totalPriceCents);
                 sendBalanceToPlayer(buyer);
                 sendCloseScreen(buyer, "message.sellbox.not_enough_stock");
                 return;
             }
 
+            long unitCents = com.sellbox.mod.util.MoneyFormat.toCents(msg.pricePerUnit());
             int refundUnits = msg.quantity() - actualUnits;
             if (refundUnits > 0) {
-                int refund = msg.pricePerUnit() * refundUnits;
-                SellBoxEconomy.addBalance(buyer, refund);
+                long refundCents = unitCents * refundUnits;
+                SellBoxEconomy.addBalanceCents(buyer, refundCents);
                 sendBalanceToPlayer(buyer);
             }
 
-            int ownerPayout = msg.pricePerUnit() * actualUnits;
+            long ownerPayoutCents = unitCents * actualUnits;
 
             ServerPlayer shopOwner = buyer.getServer().getPlayerList().getPlayer(msg.shopOwnerUUID());
             if (shopOwner != null) {
-                SellBoxEconomy.addBalance(shopOwner, ownerPayout);
+                SellBoxEconomy.addBalanceCents(shopOwner, ownerPayoutCents);
                 sendBalanceToPlayer(shopOwner);
             } else {
-                SellBoxConfig.addPendingBalance(msg.shopOwnerUUID(), ownerPayout);
+                SellBoxConfig.addPendingBalance(msg.shopOwnerUUID(), ownerPayoutCents);
             }
 
             ItemStack template = entry.createStack();
@@ -1160,18 +1170,20 @@ public class ModNetwork {
 
             String itemName = entry.getDisplayName().getString();
             String shopName = getShopDisplayName(msg, shopInfo, market);
-            String receiptText = String.format("%s 从 %s 购买了 %s x%d，消费 %d 金币",
-                    buyer.getName().getString(), shopName, itemName, actualUnits, ownerPayout);
+            String payoutText = com.sellbox.mod.util.MoneyFormat.formatCents(ownerPayoutCents);
+            String receiptText = String.format("%s 从 %s 购买了 %s x%d，消费 %s 金币",
+                    buyer.getName().getString(), shopName, itemName, actualUnits, payoutText);
             market.writeReceipt(buyer.getName().getString(), receiptText);
-            PlayerShopConfig.addEarnings(msg.shopOwnerUUID(), ownerPayout, actualUnits);
+            PlayerShopConfig.addEarnings(msg.shopOwnerUUID(),
+                    com.sellbox.mod.util.MoneyFormat.fromCents(ownerPayoutCents), actualUnits);
             com.sellbox.mod.extras.ExtrasMailbox.record(buyer, "buy", com.sellbox.mod.extras.ExtrasMailbox.SRC_MARKET, entry.itemId().toString(),
-                    actualUnits * qtyPerUnit, ownerPayout);
+                    actualUnits * qtyPerUnit, ownerPayoutCents);
             com.sellbox.mod.extras.ExtrasNotices.buy(buyer, "extras.notice.buy.title", new Object[0],
-                    "extras.notice.buy.text", new Object[]{actualUnits * qtyPerUnit, ownerPayout});
+                    "extras.notice.buy.text", new Object[]{actualUnits * qtyPerUnit, payoutText});
             sendActionMessage(buyer, "message.sellbox.trade_success_buy");
         }
 
-        private static void handleBuy(PlayerShopTradePacket msg, ServerPlayer seller, MarketBlockEntity market, ShopEntry entry, PlayerShopConfig.PlayerShopInfo shopInfo, int totalPrice) {
+        private static void handleBuy(PlayerShopTradePacket msg, ServerPlayer seller, MarketBlockEntity market, ShopEntry entry, PlayerShopConfig.PlayerShopInfo shopInfo, long totalPriceCents) {
             int qtyPerUnit = Math.max(1, entry.quantity());
 
             int available = 0;
@@ -1188,15 +1200,16 @@ public class ModNetwork {
 
             int actualUnits = Math.min(msg.quantity(), maxUnits);
             int toSell = actualUnits * qtyPerUnit;
-            int sellerPayout = msg.pricePerUnit() * actualUnits;
+            long unitCents = com.sellbox.mod.util.MoneyFormat.toCents(msg.pricePerUnit());
+            long sellerPayoutCents = unitCents * actualUnits;
 
             ServerPlayer shopOwner = seller.getServer().getPlayerList().getPlayer(msg.shopOwnerUUID());
             boolean ownerCanPay;
             if (shopOwner != null) {
-                ownerCanPay = SellBoxEconomy.tryDeductBalance(shopOwner, sellerPayout);
+                ownerCanPay = SellBoxEconomy.tryDeductBalanceCents(shopOwner, sellerPayoutCents);
                 if (ownerCanPay) sendBalanceToPlayer(shopOwner);
             } else {
-                ownerCanPay = SellBoxConfig.tryDeductPendingBalance(msg.shopOwnerUUID(), sellerPayout);
+                ownerCanPay = SellBoxConfig.tryDeductPendingBalance(msg.shopOwnerUUID(), sellerPayoutCents);
             }
 
             if (!ownerCanPay) {
@@ -1214,7 +1227,7 @@ public class ModNetwork {
                 }
             }
 
-            SellBoxEconomy.addBalance(seller, sellerPayout);
+            SellBoxEconomy.addBalanceCents(seller, sellerPayoutCents);
             sendBalanceToPlayer(seller);
 
             ItemStack deposited = entry.createStack();
@@ -1223,13 +1236,14 @@ public class ModNetwork {
 
             String itemName = entry.getDisplayName().getString();
             String shopName = getShopDisplayName(msg, shopInfo, market);
-            String receiptText = String.format("%s 向 %s 出售了 %s x%d，获得 %d 金币",
-                    seller.getName().getString(), shopName, itemName, actualUnits, sellerPayout);
+            String payoutText = com.sellbox.mod.util.MoneyFormat.formatCents(sellerPayoutCents);
+            String receiptText = String.format("%s 向 %s 出售了 %s x%d，获得 %s 金币",
+                    seller.getName().getString(), shopName, itemName, actualUnits, payoutText);
             market.writeReceipt(seller.getName().getString(), receiptText);
             com.sellbox.mod.extras.ExtrasMailbox.record(seller, "sale", com.sellbox.mod.extras.ExtrasMailbox.SRC_MARKET, entry.itemId().toString(),
-                    toSell, sellerPayout);
+                    toSell, sellerPayoutCents);
             com.sellbox.mod.extras.ExtrasNotices.sale(seller, "extras.notice.sale.title", new Object[0],
-                    "extras.notice.sale.text", new Object[]{toSell, sellerPayout});
+                    "extras.notice.sale.text", new Object[]{toSell, payoutText});
             sendActionMessage(seller, "message.sellbox.trade_success_sell");
         }
 
@@ -1329,7 +1343,7 @@ public class ModNetwork {
                 for (ShopEntry s : e.getValue()) {
                     buf.writeUtf(s.itemId().toString());
                     buf.writeUtf(s.tradeType().name());
-                    buf.writeVarInt(s.price());
+                    buf.writeDouble(s.price());
                     buf.writeUtf(s.entryType());
                     buf.writeUtf(s.extraData());
                     buf.writeBoolean(s.requireOp());
@@ -1363,7 +1377,7 @@ public class ModNetwork {
                 for (int j = 0; j < count; j++) {
                     ResourceLocation itemId = new ResourceLocation(buf.readUtf());
                     ShopEntry.TradeType tt = ShopEntry.TradeType.valueOf(buf.readUtf());
-                    int pr = buf.readVarInt();
+                    double pr = buf.readDouble();
                     String et = buf.readUtf();
                     String ed = buf.readUtf();
                     boolean ro = buf.readBoolean();
@@ -1387,7 +1401,7 @@ public class ModNetwork {
             String action,
             int index,
             ResourceLocation itemId,
-            int price,
+            double price,
             int quantity,
             String customName,
             BlockPos marketPos,
@@ -1400,7 +1414,7 @@ public class ModNetwork {
             @org.jetbrains.annotations.Nullable String barterNbt,
             boolean barterStrictMatch
     ) {
-        public PlayerShopEditPacket(String action, int index, ResourceLocation itemId, int price, int quantity,
+        public PlayerShopEditPacket(String action, int index, ResourceLocation itemId, double price, int quantity,
                                     String customName, BlockPos marketPos, ShopEntry.TradeType tradeType,
                                     ResourceLocation barterItemId, int barterItemQty,
                                     @org.jetbrains.annotations.Nullable UUID targetOwner) {
@@ -1411,7 +1425,7 @@ public class ModNetwork {
             buf.writeUtf(msg.action);
             buf.writeVarInt(msg.index);
             buf.writeResourceLocation(msg.itemId);
-            buf.writeVarInt(msg.price);
+            buf.writeDouble(msg.price);
             buf.writeVarInt(msg.quantity);
             buf.writeUtf(msg.customName);
             buf.writeBlockPos(msg.marketPos);
@@ -1439,7 +1453,7 @@ public class ModNetwork {
             String action = buf.readUtf();
             int index = buf.readVarInt();
             ResourceLocation itemId = buf.readResourceLocation();
-            int price = buf.readVarInt();
+            double price = buf.readDouble();
             int quantity = buf.readVarInt();
             String customName = buf.readUtf();
             BlockPos mp = buf.readBlockPos();
@@ -1489,7 +1503,7 @@ public class ModNetwork {
                 for (ShopEntry item : items) {
                     buf.writeUtf(item.itemId().toString());
                     buf.writeUtf(item.tradeType().name());
-                    buf.writeVarInt(item.price());
+                    buf.writeDouble(item.price());
                     buf.writeUtf(item.entryType());
                     buf.writeUtf(item.extraData());
                     buf.writeBoolean(item.requireOp());
@@ -1548,7 +1562,7 @@ public class ModNetwork {
                 for (int j = 0; j < itemsSize; j++) {
                     ResourceLocation itemId = new ResourceLocation(buf.readUtf());
                     ShopEntry.TradeType tradeType = ShopEntry.TradeType.valueOf(buf.readUtf());
-                    int price = buf.readVarInt();
+                    double price = buf.readDouble();
                     String entryType = buf.readUtf();
                     String extraData = buf.readUtf();
                     boolean requireOp = buf.readBoolean();
@@ -1803,8 +1817,8 @@ public class ModNetwork {
     }
 
     public static void sendAllPricesToPlayer(ServerPlayer player) {
-        Map<Item, Integer> prices = SellBoxConfig.getAllPrices();
-        Map<String, Integer> stringPrices = new HashMap<>();
+        Map<Item, Double> prices = SellBoxConfig.getAllPrices();
+        Map<String, Double> stringPrices = new HashMap<>();
         for (var entry : prices.entrySet()) {
             stringPrices.put(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), entry.getValue());
         }
@@ -1828,7 +1842,7 @@ public class ModNetwork {
     }
 
     public static void broadcastAllPrices(MinecraftServer server) {
-        Map<String, Integer> stringPrices = new HashMap<>();
+        Map<String, Double> stringPrices = new HashMap<>();
         for (var entry : SellBoxConfig.getAllPrices().entrySet()) {
             stringPrices.put(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), entry.getValue());
         }

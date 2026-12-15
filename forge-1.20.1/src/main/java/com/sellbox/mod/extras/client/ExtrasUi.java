@@ -107,6 +107,20 @@ public final class ExtrasUi {
         }
     }
 
+    /** 输入框 → 非负 double；空输入返回 null，非法输入也返回 null（价格支持小数） */
+    public static Double parseDoubleOrNull(EditBox box) {
+        if (box == null) return null;
+        String v = box.getValue().trim();
+        if (v.isEmpty()) return null;
+        try {
+            double d = Double.parseDouble(v);
+            if (!Double.isFinite(d)) return null;
+            return Math.max(0.0D, d);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 输入框 → 非负 int；空输入返回 null，非法输入也返回 null */
     public static Integer parseIntOrNull(EditBox box) {
         if (box == null) return null;

@@ -9,6 +9,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -62,7 +63,8 @@ public class BalanceOverlay {
             animating = false;
         }
 
-        if (mc.screen instanceof InventoryScreen) {
+        if (mc.screen instanceof InventoryScreen
+                || mc.screen instanceof CreativeModeInventoryScreen) {
             return;
         }
 

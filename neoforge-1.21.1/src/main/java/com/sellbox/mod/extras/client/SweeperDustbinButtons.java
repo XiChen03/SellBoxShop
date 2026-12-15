@@ -27,14 +27,23 @@ public final class SweeperDustbinButtons {
         pendingMouseY = y[0];
     }
 
-    @SubscribeEvent
-    public static void onInitPre(ScreenEvent.Init.Pre event) {
-        if (!(event.getScreen() instanceof AbstractContainerScreen<?>)) return;
+    private static void restoreMouse() {
         if (pendingMouseX >= 0 && pendingMouseY >= 0) {
             GLFW.glfwSetCursorPos(Minecraft.getInstance().getWindow().getWindow(), pendingMouseX, pendingMouseY);
             pendingMouseX = -1;
             pendingMouseY = -1;
         }
+    }
+
+    @SubscribeEvent
+    public static void onOpening(ScreenEvent.Opening event) {
+        restoreMouse();
+    }
+
+    @SubscribeEvent
+    public static void onInitPre(ScreenEvent.Init.Pre event) {
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?>)) return;
+        restoreMouse();
     }
 
     @SubscribeEvent

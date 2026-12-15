@@ -33,22 +33,22 @@ public class PricingPayload {
         }
     }
 
-    public record SetPricesPayload(Map<String, Integer> prices) implements CustomPacketPayload {
+    public record SetPricesPayload(Map<String, Double> prices) implements CustomPacketPayload {
         public static final Type<SetPricesPayload> TYPE = new Type<>(SET_PRICES_ID);
 
         public static final StreamCodec<FriendlyByteBuf, SetPricesPayload> CODEC = StreamCodec.of(
                 (buf, payload) -> {
                     buf.writeVarInt(payload.prices.size());
-                    for (Map.Entry<String, Integer> entry : payload.prices.entrySet()) {
+                    for (Map.Entry<String, Double> entry : payload.prices.entrySet()) {
                         buf.writeUtf(safe(entry.getKey()));
-                        buf.writeVarInt(entry.getValue());
+                        buf.writeDouble(entry.getValue());
                     }
                 },
                 buf -> {
                     int size = buf.readVarInt();
-                    Map<String, Integer> map = new HashMap<>(size);
+                    Map<String, Double> map = new HashMap<>(size);
                     for (int i = 0; i < size; i++) {
-                        map.put(buf.readUtf(), buf.readVarInt());
+                        map.put(buf.readUtf(), buf.readDouble());
                     }
                     return new SetPricesPayload(map);
                 }
@@ -69,7 +69,7 @@ public class PricingPayload {
             if (server == null) return;
             var registries = server.registryAccess();
 
-            for (Map.Entry<String, Integer> entry : payload.prices().entrySet()) {
+            for (Map.Entry<String, Double> entry : payload.prices().entrySet()) {
                 String key = entry.getKey();
                 int pipeIdx = key.indexOf('|');
                 if (pipeIdx >= 0) {
@@ -143,20 +143,20 @@ public class PricingPayload {
     }
 
     // ===== NBT 精确级价格设置（itemId|SNBT 键 → 价格，来自定价 GUI 的背包选择定价） =====
-    public record SetNbtPricesPayload(Map<String, Integer> prices) implements CustomPacketPayload {
+    public record SetNbtPricesPayload(Map<String, Double> prices) implements CustomPacketPayload {
         public static final Type<SetNbtPricesPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SellBoxMod.MODID, "set_nbt_prices"));
         public static final StreamCodec<FriendlyByteBuf, SetNbtPricesPayload> CODEC = StreamCodec.of(
                 (buf, payload) -> {
                     buf.writeVarInt(payload.prices().size());
-                    for (Map.Entry<String, Integer> e : payload.prices().entrySet()) {
+                    for (Map.Entry<String, Double> e : payload.prices().entrySet()) {
                         buf.writeUtf(safe(e.getKey()));
-                        buf.writeVarInt(e.getValue());
+                        buf.writeDouble(e.getValue());
                     }
                 },
                 buf -> {
                     int size = buf.readVarInt();
-                    Map<String, Integer> map = new HashMap<>(size);
-                    for (int i = 0; i < size; i++) map.put(buf.readUtf(), buf.readVarInt());
+                    Map<String, Double> map = new HashMap<>(size);
+                    for (int i = 0; i < size; i++) map.put(buf.readUtf(), buf.readDouble());
                     return new SetNbtPricesPayload(map);
                 }
         );
@@ -173,7 +173,7 @@ public class PricingPayload {
             if (player == null || !(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) return;
             if (!serverPlayer.hasPermissions(2) || !serverPlayer.isCreative()) return;
 
-            for (Map.Entry<String, Integer> entry : payload.prices().entrySet()) {
+            for (Map.Entry<String, Double> entry : payload.prices().entrySet()) {
                 if (entry.getKey() == null || entry.getKey().isEmpty()) continue;
                 SellBoxConfig.setPriceNbtKey(entry.getKey().trim(), entry.getValue());
             }

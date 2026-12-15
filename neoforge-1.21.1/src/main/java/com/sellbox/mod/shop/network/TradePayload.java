@@ -25,7 +25,7 @@ public record TradePayload(
         ResourceLocation itemId,
         ShopEntry.TradeType tradeType,
         int quantity,
-        int totalPrice,
+        double totalPrice,
         @Nullable String nbt
 ) implements CustomPacketPayload {
     public static final Type<TradePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SellBoxMod.MODID, "trade"));
@@ -42,7 +42,7 @@ public record TradePayload(
             ResourceLocation.STREAM_CODEC, TradePayload::itemId,
             ByteBufCodecs.fromCodec(ShopEntry.TradeType.CODEC), TradePayload::tradeType,
             StreamCodec.of(FriendlyByteBuf::writeVarInt, FriendlyByteBuf::readVarInt), TradePayload::quantity,
-            StreamCodec.of(FriendlyByteBuf::writeVarInt, FriendlyByteBuf::readVarInt), TradePayload::totalPrice,
+            StreamCodec.of(FriendlyByteBuf::writeDouble, FriendlyByteBuf::readDouble), TradePayload::totalPrice,
             NULLABLE_STRING, TradePayload::nbt,
             TradePayload::new
     );
@@ -57,8 +57,9 @@ public record TradePayload(
             if (context.player() instanceof ServerPlayer serverPlayer) {
                 ShopEntry entry = null;
                 List<ShopEntry> entries = ShopConfig.getCategory(payload.category());
-                if (entries != null) {
-                    int price = payload.totalPrice() / payload.quantity();
+                if (entries != null && payload.quantity() > 0) {
+                    // 用「分」比较总价，避免 double 除法误差导致匹配失败
+                    long totalCents = com.sellbox.mod.util.MoneyFormat.toCents(payload.totalPrice());
                     for (ShopEntry e : entries) {
                         // NBT 校验：客户端传了 NBT 必须与服务端严格条目一致；没传 NBT 只能命中非严格条目（防作弊：传 null 不能绕过严格条目的 NBT 匹配）
                         boolean nbtMatch = (payload.nbt() == null)
@@ -66,7 +67,7 @@ public record TradePayload(
                                 : (e.strictMatch() && payload.nbt().equals(e.nbt()));
                         if (e.itemId().equals(payload.itemId())
                                 && e.tradeType() == payload.tradeType()
-                                && e.price() == price
+                                && com.sellbox.mod.util.MoneyFormat.toCents(e.price()) * payload.quantity() == totalCents
                                 && nbtMatch) {
                             entry = e;
                             break;
@@ -85,7 +86,9 @@ public record TradePayload(
                         }
                     }
                     if (!hasStrictSameItem) {
-                        entry = new ShopEntry(payload.itemId(), payload.tradeType(), payload.totalPrice() / payload.quantity());
+                        long totalCents = com.sellbox.mod.util.MoneyFormat.toCents(payload.totalPrice());
+                        entry = new ShopEntry(payload.itemId(), payload.tradeType(),
+                                com.sellbox.mod.util.MoneyFormat.fromCents(totalCents / payload.quantity()));
                     }
                 }
                 if (entry == null) {
@@ -124,7 +127,8 @@ public record TradePayload(
     }
 
     public static void executeTrade(ServerPlayer player, String category, ShopEntry entry, int quantity) {
-        int totalPrice = entry.price() * quantity;
+        // 价格以「分」精度计算：单价先换算成分，再乘数量，避免 double 直接截断
+        long totalPriceCents = com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantity;
 
         // 交易限量：先于一切扣款/发货校验，请求次数超过剩余额度直接拒绝
         if (entry.hasTradeLimit()) {
@@ -138,7 +142,7 @@ public record TradePayload(
         }
 
         if ("command".equals(entry.entryType())) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 
                 ModPayloads.sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
@@ -162,7 +166,7 @@ public record TradePayload(
         }
 
         if ("xp".equals(entry.entryType())) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 
                 ModPayloads.sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
@@ -172,9 +176,9 @@ public record TradePayload(
             try { xpPerBottle = Integer.parseInt(entry.extraData()); } catch (NumberFormatException e) { return; }
             player.giveExperiencePoints(xpPerBottle * quantity);
             com.sellbox.mod.extras.ExtrasMailbox.record(player, "buy", com.sellbox.mod.extras.ExtrasMailbox.SRC_SHOP, entry.itemId().toString(),
-                    quantity * entry.quantity(), totalPrice);
+                    quantity * entry.quantity(), totalPriceCents);
             com.sellbox.mod.extras.ExtrasNotices.buy(player, "extras.notice.buy.title", new Object[0],
-                    "extras.notice.buy.text", new Object[]{quantity * entry.quantity(), totalPrice});
+                    "extras.notice.buy.text", new Object[]{quantity * entry.quantity(), com.sellbox.mod.util.MoneyFormat.formatCents(totalPriceCents)});
             settle(player, category, entry, quantity);
             ModPayloads.sendCloseScreen(player, "message.sellbox.buy_success");
             return;
@@ -240,7 +244,7 @@ public record TradePayload(
         }
 
         if (entry.tradeType() == ShopEntry.TradeType.BUY) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 
                 ModPayloads.sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
@@ -260,9 +264,9 @@ public record TradePayload(
             }
             
             com.sellbox.mod.extras.ExtrasMailbox.record(player, "buy", com.sellbox.mod.extras.ExtrasMailbox.SRC_SHOP, entry.itemId().toString(),
-                    quantity * entry.quantity(), totalPrice);
+                    quantity * entry.quantity(), totalPriceCents);
             com.sellbox.mod.extras.ExtrasNotices.buy(player, "extras.notice.buy.title", new Object[0],
-                    "extras.notice.buy.text", new Object[]{quantity * entry.quantity(), totalPrice});
+                    "extras.notice.buy.text", new Object[]{quantity * entry.quantity(), com.sellbox.mod.util.MoneyFormat.formatCents(totalPriceCents)});
             settle(player, category, entry, quantity);
             ModPayloads.sendCloseScreen(player, "message.sellbox.buy_success");
         } else if (entry.tradeType() == ShopEntry.TradeType.SELL) {
@@ -291,17 +295,17 @@ public record TradePayload(
             }
             // 价格按「组」计算：每 entry.quantity() 个物品 = entry.price() 金币
             int actualQty = toSell / qtyPerUnit;
-            double earnedExact = com.sellbox.mod.shop.MarketRateConfig.applyPriceExact(entry.price() * actualQty);
-            int earned = (int) Math.floor(earnedExact);
-            if (earnedExact > 0.0D) {
-                SellBoxEconomy.addBalanceExact(player, earnedExact);
+            double earnedExact = entry.price() * actualQty;
+            long earnedCents = com.sellbox.mod.util.MoneyFormat.toCents(earnedExact);
+            if (earnedCents > 0) {
+                SellBoxEconomy.addBalanceCents(player, earnedCents);
                 ModPayloads.sendBalanceToPlayer(player);
             }
             
             com.sellbox.mod.extras.ExtrasMailbox.record(player, "sale", com.sellbox.mod.extras.ExtrasMailbox.SRC_SHOP, entry.itemId().toString(),
-                    actualQty * qtyPerUnit, earned);
+                    actualQty * qtyPerUnit, earnedCents);
             com.sellbox.mod.extras.ExtrasNotices.sale(player, "extras.notice.sale.title", new Object[0],
-                    "extras.notice.sale.text", new Object[]{actualQty * qtyPerUnit, earned});
+                    "extras.notice.sale.text", new Object[]{actualQty * qtyPerUnit, com.sellbox.mod.util.MoneyFormat.formatCents(earnedCents)});
             settle(player, category, entry, actualQty);
             ModPayloads.sendCloseScreen(player, "message.sellbox.sell_success");
         }

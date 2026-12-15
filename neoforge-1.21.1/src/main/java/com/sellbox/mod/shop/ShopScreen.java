@@ -412,7 +412,7 @@ this.menu = menu;
                             ? entry.createBarterOfferStack(minecraft.level.registryAccess()) : entry.createBarterOfferStack();
                     bottomStr = offerStack.isEmpty() ? "?" : offerStack.getHoverName().getString();
                 } else {
-                    bottomStr = "¥" + entry.price();
+                    bottomStr = "¥" + com.sellbox.mod.util.MoneyFormat.format(entry.price());
                 }
                 FontUtil.drawAutoFitCentered(guiGraphics, this.font, bottomStr, x + gridSpacingX / 2, y + gridSpacingY - 10, gridSpacingX - 4, T.textPrice);
             }
@@ -501,13 +501,20 @@ this.menu = menu;
                         int goodsQ = Math.max(1, entry.quantity());
                         preview = offerName + " x" + offerQ + " → " + itemName + " x" + goodsQ;
                     } else if (entry.tradeType() == ShopEntry.TradeType.BUY) {
-                        preview = "¥" + entry.price() + " → " + itemName + (qty > 1 ? " x" + qty : "");
+                        preview = "¥" + com.sellbox.mod.util.MoneyFormat.format(entry.price()) + " → " + itemName + (qty > 1 ? " x" + qty : "");
                     } else {
-                        preview = itemName + " → ¥" + entry.price() + (qty > 1 ? " x" + qty : "");
+                        preview = itemName + " → ¥" + com.sellbox.mod.util.MoneyFormat.format(
+                                entry.price()) + (qty > 1 ? " x" + qty : "");
                     }
                     java.util.List<Component> lines = new java.util.ArrayList<>(java.util.List.of(
                             entry.getDisplayName(),
                             Component.literal(preview).withStyle(net.minecraft.ChatFormatting.GOLD)));
+                    if (!"barter".equals(entry.entryType())) {
+                        double total = entry.price() * Math.max(1, qty);
+                        String totalText = com.sellbox.mod.util.MoneyFormat.format(total);
+                        lines.add(Component.literal("总价: ¥" + totalText)
+                                .withStyle(net.minecraft.ChatFormatting.YELLOW));
+                    }
                     if (entry.hasPrerequisite() && ModPayloads.clientEditMode) {
                         String qName = entry.requiredQuestName() != null ? entry.requiredQuestName() : String.valueOf(entry.requiredQuestId());
                         lines.add(Component.literal("前置任务: " + qName)
@@ -550,7 +557,11 @@ this.menu = menu;
         int labelW = this.font.width(label);
         guiGraphics.drawString(this.font, label, left + (leftPanelW - labelW) / 2, balY + 3, T.balanceText, GuiDraw.shadow());
 
-        Component amount = Component.literal("¥" + String.format("%,d", balance));
+        long balCents = com.sellbox.mod.network.ModPayloads.clientBalanceCents >= 0
+                ? com.sellbox.mod.network.ModPayloads.clientBalanceCents
+                : (long) balance * 100L;
+        Component amount = Component.literal("¥"
+                + com.sellbox.mod.util.MoneyFormat.formatCents(balCents));
         FontUtil.drawAutoFitCentered(guiGraphics, this.font, amount.getString(), left + leftPanelW / 2, balY + 15, leftPanelW - 12, T.textPrimary);
     }
 

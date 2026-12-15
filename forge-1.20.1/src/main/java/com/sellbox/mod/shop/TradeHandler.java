@@ -8,10 +8,10 @@ import net.minecraft.world.item.ItemStack;
 public class TradeHandler {
 
     public static void executeTrade(ServerPlayer player, ShopEntry entry, int quantity) {
-        int totalPrice = entry.price() * quantity;
+        long totalPriceCents = com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantity;
 
         if ("command".equals(entry.entryType())) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 ModNetwork.sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
             }
@@ -31,7 +31,7 @@ public class TradeHandler {
         }
 
         if ("xp".equals(entry.entryType())) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 ModNetwork.sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
             }
@@ -86,7 +86,7 @@ public class TradeHandler {
         }
 
         if (entry.tradeType() == ShopEntry.TradeType.BUY) {
-            if (!SellBoxEconomy.tryDeductBalance(player, totalPrice)) {
+            if (!SellBoxEconomy.tryDeductBalanceCents(player, totalPriceCents)) {
                 ModNetwork.sendCloseScreen(player, "message.sellbox.not_enough_money");
                 return;
             }
@@ -126,10 +126,10 @@ public class TradeHandler {
                 }
             }
             int actualQty = toSell / qtyPerUnit;
-            double earnedExact = com.sellbox.mod.shop.MarketRateConfig.applyPriceExact(entry.price() * actualQty);
-            int earned = (int) Math.floor(earnedExact);
-            if (earnedExact > 0.0D) {
-                SellBoxEconomy.addBalanceExact(player, earnedExact);
+            double earnedExact = entry.price() * actualQty;
+            long earnedCents = com.sellbox.mod.util.MoneyFormat.toCents(earnedExact);
+            if (earnedCents > 0) {
+                SellBoxEconomy.addBalanceCents(player, earnedCents);
                 ModNetwork.sendBalanceToPlayer(player);
             }
         }

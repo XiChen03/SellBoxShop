@@ -57,7 +57,7 @@ public class ShopEditHandler {
                 ResourceLocation goodsId = ResourceLocation.tryParse(msg.extraData());
                 ResourceLocation offerId = msg.barterItemId() != null ? ResourceLocation.tryParse(msg.barterItemId()) : null;
                 if (goodsId != null && offerId != null) {
-                    int goodsQty = msg.price() > 0 ? msg.price() : 1;
+                    int goodsQty = msg.price() > 0 ? (int) Math.round(msg.price()) : 1;
                     int offerQty = msg.quantity() > 0 ? msg.quantity() : 1;
                     CompoundTag goodsNbt = null;
                     if (msg.nbt() != null && !msg.nbt().isEmpty()) {

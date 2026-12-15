@@ -326,7 +326,7 @@ public class ShopItemPickerScreen extends Screen {
                 GuiDraw.innerWidth(priceBoxW), priceBoxH - 2, Component.literal(""));
         priceBox.setBordered(false);
         priceBox.setMaxLength(9);
-        priceBox.setFilter(s -> s.matches("\\d*"));
+        priceBox.setFilter(s -> s.matches("\\d*(\\.\\d*)?"));
         if (editEntry != null) priceBox.setValue(String.valueOf(editEntry.price()));
         addRenderableWidget(priceBox);
 
@@ -506,10 +506,10 @@ public class ShopItemPickerScreen extends Screen {
     private void confirm() {
         // 多选模式：把已选清单逐条按当前价格/数量添加
         if (multiSelect && !multiPicked.isEmpty() && !barterMode) {
-            int price = 0;
+            double price = 0;
             String priceStr = priceBox != null ? priceBox.getValue().trim() : "";
             if (!priceStr.isEmpty()) {
-                try { price = Math.max(0, Integer.parseInt(priceStr)); } catch (NumberFormatException ignored) {}
+                try { price = Math.max(0, Double.parseDouble(priceStr)); price = com.sellbox.mod.util.MoneyFormat.normalize(price); } catch (NumberFormatException ignored) {}
             }
             int qty = 1;
             String qtyStr = qtyBox != null ? qtyBox.getValue().trim() : "1";
@@ -570,12 +570,13 @@ public class ShopItemPickerScreen extends Screen {
             PacketDistributor.sendToServer(new ShopEditPayload(action, categoryName, goodsId.toString(), "sell", goodsQty, idx, false, "", offerQty, cName, offerId.toString(), offerQty, false, goodsNbtStr, barterOfferStrict, offerNbtStr, barterGoodsStrict));
         } else {
             if (selectedItem == null) return;
-            int price;
+            double price;
             String priceStr = priceBox != null ? priceBox.getValue().trim() : "";
             if (priceStr.isEmpty()) priceStr = "0"; // 默认 0 元商品
             try {
-                price = Integer.parseInt(priceStr);
+                price = Double.parseDouble(priceStr);
                 if (price < 0) price = 0;
+                price = com.sellbox.mod.util.MoneyFormat.normalize(price);
             } catch (NumberFormatException e) { return; }
             int qty;
             try {

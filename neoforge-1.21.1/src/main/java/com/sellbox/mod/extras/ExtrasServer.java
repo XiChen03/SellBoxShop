@@ -834,7 +834,8 @@ public final class ExtrasServer {
         String content = req.has("content") ? req.get("content").getAsString() : "";
         long money = req.has("money") ? req.get("money").getAsLong() : 0L;
         boolean attach = req.has("attach") && req.get("attach").getAsBoolean();
-        boolean hasAttachment = attach && !player.getMainHandItem().isEmpty();
+        boolean hasSelected = req.has("slots") && req.getAsJsonArray("slots").size() > 0;
+        boolean hasAttachment = (attach && !player.getMainHandItem().isEmpty()) || hasSelected;
 
         if (targetName.isEmpty()) { fail(resp, "extras.msg.mail_target_empty"); return; }
         if (title.length() > ExtrasConfig.MAIL_TITLE_MAX || content.length() > ExtrasConfig.MAIL_CONTENT_MAX) {
@@ -854,11 +855,29 @@ public final class ExtrasServer {
         if (target == null) { fail(resp, "extras.msg.player_offline", targetName); return; }
         if (target.getUUID().equals(player.getUUID())) { fail(resp, "extras.msg.transfer_self"); return; }
 
-        String err = ExtrasMailbox.sendTo(player, target, title, content, money, attach);
+        List<ItemStack> selected = takeMailSlots(player, req);
+        String err = ExtrasMailbox.sendTo(player, target, title, content, money, attach, selected);
         if (err != null) { fail(resp, err); return; }
 
         ok(resp, "extras.msg.mail_sent", target.getName().getString());
         resp.addProperty("balance", SellBoxEconomy.getBalance(player));
+    }
+
+    private static List<ItemStack> takeMailSlots(ServerPlayer player, JsonObject req) {
+        List<ItemStack> out = new ArrayList<>();
+        if (!req.has("slots") || !req.get("slots").isJsonArray()) return out;
+        var inv = player.getInventory();
+        for (var e : req.getAsJsonArray("slots")) {
+            try {
+                int idx = e.getAsInt();
+                if (idx < 0 || idx >= inv.items.size()) continue;
+                ItemStack st = inv.items.get(idx);
+                if (st == null || st.isEmpty()) continue;
+                out.add(st.copy());
+                inv.items.set(idx, ItemStack.EMPTY);
+            } catch (Exception ignored) {}
+        }
+        return out;
     }
 
     /**
@@ -972,14 +991,21 @@ public final class ExtrasServer {
             return;
         }
 
-        long unit = Math.max(0L, crate.price);
-        long price = unit * count;
+        // 开箱价格支持小数：按「分」计算并扣款，避免丢失分
+        long unitCents = com.sellbox.mod.util.MoneyFormat.toCents(Math.max(0.0D, crate.price));
+        long priceCents;
+        try {
+            priceCents = Math.multiplyExact(unitCents, (long) count);
+        } catch (ArithmeticException e) {
+            fail(resp, "extras.msg.admin_bad_value");
+            return;
+        }
         int balance = SellBoxEconomy.getBalance(player);
-        if (price > 0 && balance < price) {
+        if (priceCents > 0 && SellBoxEconomy.getBalanceCents(player) < priceCents) {
             fail(resp, "extras.msg.balance_low", balance);
             return;
         }
-        if (price > 0 && !SellBoxEconomy.deductBalance(player, (int) price)) {
+        if (priceCents > 0 && !SellBoxEconomy.tryDeductBalanceCents(player, priceCents)) {
             fail(resp, "extras.msg.balance_low", balance);
             return;
         }
@@ -1183,11 +1209,12 @@ public final class ExtrasServer {
     private static void handleAdminCratePrice(ServerPlayer player, JsonObject req, JsonObject resp) {
         if (!requireAdmin(player, resp)) return;
         String id = req.has("crate") ? req.get("crate").getAsString() : "";
-        long price = req.has("price") ? req.get("price").getAsLong() : 0L;
+        double price = req.has("price") ? req.get("price").getAsDouble() : 0.0D;
         if (ExtrasConfigFile.crateOf(id) == null) { fail(resp, "extras.msg.crate_not_found"); return; }
         ExtrasConfigFile.setCratePrice(id, price);
         ExtrasConfigFile.save();
-        ok(resp, "extras.msg.admin_crate_price_ok", price);
+        ok(resp, "extras.msg.admin_crate_price_ok",
+                com.sellbox.mod.util.MoneyFormat.format(com.sellbox.mod.util.MoneyFormat.normalize(price)));
     }
 
     /** 保存箱名 + 单价（管理页的「保存」按钮） */
@@ -1195,13 +1222,14 @@ public final class ExtrasServer {
         if (!requireAdmin(player, resp)) return;
         String id = req.has("crate") ? req.get("crate").getAsString() : "";
         String name = req.has("name") ? req.get("name").getAsString().trim() : "";
-        long price = req.has("price") ? req.get("price").getAsLong() : 0L;
+        double price = req.has("price") ? req.get("price").getAsDouble() : 0.0D;
         if (ExtrasConfigFile.crateOf(id) == null) { fail(resp, "extras.msg.crate_not_found"); return; }
         if (name.isEmpty() || name.length() > 32) { fail(resp, "extras.msg.admin_bad_value"); return; }
         ExtrasConfigFile.setCrateName(id, name);
         ExtrasConfigFile.setCratePrice(id, price);
         ExtrasConfigFile.save();
-        ok(resp, "extras.msg.admin_crate_saved", price);
+        ok(resp, "extras.msg.admin_crate_saved",
+                com.sellbox.mod.util.MoneyFormat.format(com.sellbox.mod.util.MoneyFormat.normalize(price)));
     }
 
     private static void handleAdminCrateItemAdd(ServerPlayer player, JsonObject req, JsonObject resp) {
@@ -1319,12 +1347,14 @@ public final class ExtrasServer {
         String title = req.has("title") ? req.get("title").getAsString() : "";
         String content = req.has("content") ? req.get("content").getAsString() : "";
         long money = req.has("money") ? req.get("money").getAsLong() : 0L;
+        boolean hasSelected = req.has("slots") && req.getAsJsonArray("slots").size() > 0;
         if (title.length() > ExtrasConfig.MAIL_TITLE_MAX || content.length() > ExtrasConfig.MAIL_CONTENT_MAX) {
             fail(resp, "extras.msg.mail_too_long", ExtrasConfig.MAIL_TITLE_MAX, ExtrasConfig.MAIL_CONTENT_MAX);
             return;
         }
         if (targetName.isEmpty()) { fail(resp, "extras.msg.mail_target_empty"); return; }
-        if (title.isEmpty() && content.isEmpty() && player.getMainHandItem().isEmpty() && money <= 0) {
+        if (title.isEmpty() && content.isEmpty() && player.getMainHandItem().isEmpty()
+                && !hasSelected && money <= 0) {
             fail(resp, "extras.msg.mail_empty");
             return;
         }
@@ -1332,6 +1362,7 @@ public final class ExtrasServer {
         // 离线玩家也能收：按名字查 profile 缓存拿 UUID
         UUID targetId = resolveUuid(player.server, targetName);
         if (targetId == null) { fail(resp, "extras.msg.player_offline", targetName); return; }
+        List<ItemStack> selected = takeMailSlots(player, req);
 
         ExtrasData.Mail m = new ExtrasData.Mail();
         m.title = title;
@@ -1341,7 +1372,9 @@ public final class ExtrasServer {
         m.sender = "";
         m.fromServer = true;
         m.money = Math.max(0L, money);
-        if (!player.getMainHandItem().isEmpty()) {
+        if (!selected.isEmpty()) {
+            m.items.addAll(selected.stream().map(ItemStack::copy).toList());
+        } else if (!player.getMainHandItem().isEmpty()) {
             m.items.add(player.getMainHandItem().copy());
         }
         ExtrasManager.get(targetId).addMail(m);

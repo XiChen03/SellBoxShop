@@ -45,17 +45,18 @@ public final class ExtrasMailbox {
      * @param type   sale / buy / barter / exchange / signin
      * @param itemId 物品注册 ID（客户端据此本地化名字），可为 null
      * @param count  物品数量
-     * @param money  涉及金额（正数）
+     * @param moneyCents 涉及金额（分，正数）；同时写入旧的整元字段以兼容旧客户端/旧流水
      */
     public static void record(ServerPlayer player, String type, String source,
-                             String itemId, int count, long money) {
+                             String itemId, int count, long moneyCents) {
         if (player == null) return;
         JsonObject p = new JsonObject();
         p.addProperty("type", type);
         if (source != null) p.addProperty("source", source);
         if (itemId != null && !itemId.isEmpty()) p.addProperty("item", itemId);
         p.addProperty("count", count);
-        p.addProperty("money", money);
+        p.addProperty("money", Math.round(moneyCents / 100.0D));
+        p.addProperty("moneyCents", moneyCents);
 
         ExtrasData.Mail m = new ExtrasData.Mail();
         m.id = UUID.randomUUID().toString();
@@ -184,7 +185,7 @@ public final class ExtrasMailbox {
      * @return null = 成功；否则是错误翻译键
      */
     public static String sendTo(ServerPlayer from, ServerPlayer to, String title, String content,
-                                long money, boolean attachHeld) {
+                                long money, boolean attachHeld, java.util.List<ItemStack> extraItems) {
         long now = System.currentTimeMillis();
         Long last = lastMail.get(from.getUUID());
         if (last != null && now - last < ExtrasConfig.MAIL_COOLDOWN_MS) {
@@ -213,6 +214,9 @@ public final class ExtrasMailbox {
                 m.items.add(held.copy());
                 held.shrink(1);
             }
+        }
+        if (extraItems != null) {
+            for (ItemStack s : extraItems) if (!s.isEmpty()) m.items.add(s.copy());
         }
         ExtrasManager.get(to.getUUID()).addMail(m);
         lastMail.put(from.getUUID(), now);

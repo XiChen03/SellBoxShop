@@ -223,7 +223,7 @@ public class ModernShopScreen extends Screen {
         int labelColor = entry.tradeType() == ShopEntry.TradeType.BUY ? T.textPrice : 0xFFFF9800;
         drawCenteredText(g, font, label, x + cellW / 2, y + cellH - 18, labelColor);
 
-        String priceStr = "@" + entry.price();
+        String priceStr = "@" + com.sellbox.mod.util.MoneyFormat.format(entry.price());
         drawCenteredText(g, font, priceStr, x + cellW / 2, y + cellH - 8, T.textTotal);
     }
 

@@ -16,7 +16,7 @@ import java.util.*;
 
 public class PlayerShopConfig {
     public record PlayerShopInfo(String shopName, List<ShopEntry> items) {}
-    public record ShopStats(long totalEarnings, long totalItemsSold) {}
+    public record ShopStats(double totalEarnings, long totalItemsSold) {}
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Path configPath;
@@ -63,7 +63,7 @@ public class PlayerShopConfig {
         return Collections.unmodifiableMap(shopStats);
     }
 
-    public static void addEarnings(UUID uuid, int earnings, int itemsSold) {
+    public static void addEarnings(UUID uuid, double earnings, int itemsSold) {
         shopStats.merge(uuid, new ShopStats(earnings, itemsSold),
                 (old, val) -> new ShopStats(old.totalEarnings() + val.totalEarnings(), old.totalItemsSold() + val.totalItemsSold()));
         dirtyStats = true;
@@ -79,7 +79,7 @@ public class PlayerShopConfig {
             for (var e : raw.entrySet()) {
                 try {
                     UUID uuid = UUID.fromString(e.getKey());
-                    long earnings = e.getValue().getOrDefault("earnings", 0).longValue();
+                    double earnings = e.getValue().getOrDefault("earnings", 0).doubleValue();
                     long items = e.getValue().getOrDefault("items", 0).longValue();
                     shopStats.put(uuid, new ShopStats(earnings, items));
                 } catch (IllegalArgumentException ignored) {}
@@ -138,7 +138,12 @@ public class PlayerShopConfig {
                     if (itemId == null) continue;
                     var tradeType = ShopEntry.TradeType.valueOf(
                             ((String) item.getOrDefault("trade_type", "sell")).toUpperCase());
-                    int price = ((Number) item.get("price")).intValue();
+                    double price;
+                    try {
+                        price = ((Number) item.get("price")).doubleValue();
+                    } catch (Exception e) {
+                        price = 0.0D;
+                    }
                     String entryType = item.containsKey("entry_type") ? (String) item.get("entry_type") : "item";
                     String extraData = item.containsKey("extra_data") ? (String) item.get("extra_data") : "";
                     boolean requireOp = item.containsKey("require_op") && Boolean.parseBoolean(item.get("require_op").toString());

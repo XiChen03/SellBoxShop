@@ -30,7 +30,7 @@ public record PlayerShopTradePayload(
         UUID shopOwnerUUID,
         ResourceLocation itemId,
         int quantity,
-        int pricePerUnit,
+        double pricePerUnit,
         BlockPos marketPos
 ) implements CustomPacketPayload {
     public static final Type<PlayerShopTradePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SellBoxMod.MODID, "player_shop_trade"));
@@ -39,7 +39,7 @@ public record PlayerShopTradePayload(
             StreamCodec.of((buf, uuid) -> buf.writeUUID(uuid), buf -> buf.readUUID()), PlayerShopTradePayload::shopOwnerUUID,
             ResourceLocation.STREAM_CODEC, PlayerShopTradePayload::itemId,
             StreamCodec.of(FriendlyByteBuf::writeVarInt, FriendlyByteBuf::readVarInt), PlayerShopTradePayload::quantity,
-            StreamCodec.of(FriendlyByteBuf::writeVarInt, FriendlyByteBuf::readVarInt), PlayerShopTradePayload::pricePerUnit,
+            StreamCodec.of(FriendlyByteBuf::writeDouble, FriendlyByteBuf::readDouble), PlayerShopTradePayload::pricePerUnit,
             BlockPos.STREAM_CODEC, PlayerShopTradePayload::marketPos,
             PlayerShopTradePayload::new
     );
@@ -89,15 +89,20 @@ public record PlayerShopTradePayload(
                 return;
             }
 
-            // 普通金币交易分支
-            long totalPriceLong = (long) payload.pricePerUnit() * (long) payload.quantity();
-            if (totalPriceLong <= 0 || totalPriceLong > Integer.MAX_VALUE) return;
-            int totalPrice = (int) totalPriceLong;
+            // 普通金币交易分支：按「分」计算总价，避免小数价格被截断
+            long unitCents = com.sellbox.mod.util.MoneyFormat.toCents(payload.pricePerUnit());
+            long totalPriceCents;
+            try {
+                totalPriceCents = Math.multiplyExact(unitCents, (long) payload.quantity());
+            } catch (ArithmeticException e) {
+                return;
+            }
+            if (totalPriceCents <= 0) return;
 
             if (entry.tradeType() == ShopEntry.TradeType.SELL) {
-                handleSell(payload, buyer, sellerMarket, entry, shopInfo, totalPrice);
+                handleSell(payload, buyer, sellerMarket, entry, shopInfo, totalPriceCents);
             } else {
-                handleBuy(payload, buyer, sellerMarket, entry, shopInfo, totalPrice);
+                handleBuy(payload, buyer, sellerMarket, entry, shopInfo, totalPriceCents);
             }
         });
     }
@@ -331,7 +336,7 @@ public record PlayerShopTradePayload(
         ModPayloads.sendCloseScreen(buyer, "message.sellbox.trade_success");
     }
 
-    private static void handleSell(PlayerShopTradePayload payload, ServerPlayer buyer, MarketBlockEntity market, ShopEntry entry, PlayerShopConfig.PlayerShopInfo shopInfo, int totalPrice) {
+    private static void handleSell(PlayerShopTradePayload payload, ServerPlayer buyer, MarketBlockEntity market, ShopEntry entry, PlayerShopConfig.PlayerShopInfo shopInfo, long totalPriceCents) {
         BlockPos sellMarketPos = market.getBlockPos();
         int qtyPerUnit = Math.max(1, entry.quantity());
         int maxUnits = payload.quantity();
@@ -365,19 +370,20 @@ public record PlayerShopTradePayload(
 
         int needed = actualUnits * qtyPerUnit;
 
-        // 2. 扣钱
-        if (!SellBoxEconomy.tryDeductBalance(buyer, totalPrice)) {
+        // 2. 扣钱（按分）
+        if (!SellBoxEconomy.tryDeductBalanceCents(buyer, totalPriceCents)) {
             
             ModPayloads.sendCloseScreen(buyer, "message.sellbox.not_enough_money");
             return;
         }
         ModPayloads.sendBalanceToPlayer(buyer);
 
-        // 3. 如果实际购买单位少于请求，退差价
+        // 3. 如果实际购买单位少于请求，退差价（按分）
+        long unitCents = com.sellbox.mod.util.MoneyFormat.toCents(payload.pricePerUnit());
         int refundUnits = maxUnits - actualUnits;
         if (refundUnits > 0) {
-            int refund = payload.pricePerUnit() * refundUnits;
-            SellBoxEconomy.addBalance(buyer, refund);
+            long refundCents = unitCents * refundUnits;
+            SellBoxEconomy.addBalanceCents(buyer, refundCents);
             ModPayloads.sendBalanceToPlayer(buyer);
         }
 
@@ -422,33 +428,35 @@ public record PlayerShopTradePayload(
             toGive -= chunk;
         }
 
-        // 6. 付款给店主
-        int ownerPayout = payload.pricePerUnit() * actualUnits;
+        // 6. 付款给店主（按分）
+        long ownerPayoutCents = unitCents * actualUnits;
         ServerPlayer shopOwner = buyer.getServer().getPlayerList().getPlayer(payload.shopOwnerUUID());
         if (shopOwner != null) {
-            SellBoxEconomy.addBalance(shopOwner, ownerPayout);
+            SellBoxEconomy.addBalanceCents(shopOwner, ownerPayoutCents);
             ModPayloads.sendBalanceToPlayer(shopOwner);
         } else {
-            SellBoxConfig.addPendingBalance(payload.shopOwnerUUID(), ownerPayout);
+            SellBoxConfig.addPendingBalance(payload.shopOwnerUUID(), ownerPayoutCents);
         }
 
         // 7. 收据
         String itemName = entry.getDisplayName().getString();
         String shopName = getShopDisplayName(payload, shopInfo, market);
-        String receiptText = String.format("%s 从 %s 购买了 %s x%d，消费 %d 金币",
-                buyer.getName().getString(), shopName, itemName, actualUnits, ownerPayout);
+        String payoutText = com.sellbox.mod.util.MoneyFormat.formatCents(ownerPayoutCents);
+        String receiptText = String.format("%s 从 %s 购买了 %s x%d，消费 %s 金币",
+                buyer.getName().getString(), shopName, itemName, actualUnits, payoutText);
         market.writeReceipt(buyer.getName().getString(), receiptText);
-        PlayerShopConfig.addEarnings(payload.shopOwnerUUID(), ownerPayout, actualUnits);
+        PlayerShopConfig.addEarnings(payload.shopOwnerUUID(),
+                com.sellbox.mod.util.MoneyFormat.fromCents(ownerPayoutCents), actualUnits);
 
         com.sellbox.mod.extras.ExtrasMailbox.record(buyer, "buy", com.sellbox.mod.extras.ExtrasMailbox.SRC_MARKET, entry.itemId().toString(),
-                actualUnits * qtyPerUnit, ownerPayout);
+                actualUnits * qtyPerUnit, ownerPayoutCents);
         com.sellbox.mod.extras.ExtrasNotices.buy(buyer, "extras.notice.buy.title", new Object[0],
-                "extras.notice.buy.text", new Object[]{actualUnits * qtyPerUnit, ownerPayout});
+                "extras.notice.buy.text", new Object[]{actualUnits * qtyPerUnit, payoutText});
 
         ModPayloads.sendCloseScreen(buyer, "message.sellbox.buy_success");
     }
 
-    private static void handleBuy(PlayerShopTradePayload payload, ServerPlayer seller, MarketBlockEntity market, ShopEntry entry, PlayerShopConfig.PlayerShopInfo shopInfo, int totalPrice) {
+    private static void handleBuy(PlayerShopTradePayload payload, ServerPlayer seller, MarketBlockEntity market, ShopEntry entry, PlayerShopConfig.PlayerShopInfo shopInfo, long totalPriceCents) {
         int needed = payload.quantity() * Math.max(1, entry.quantity());
         RegistryAccess access = seller.level().registryAccess();
 
@@ -467,15 +475,16 @@ public record PlayerShopTradePayload(
 
         int qtyPerUnit = Math.max(1, entry.quantity());
         int actualUnits = toSell / qtyPerUnit;
-        int sellerPayout = payload.pricePerUnit() * actualUnits;
+        long unitCents = com.sellbox.mod.util.MoneyFormat.toCents(payload.pricePerUnit());
+        long sellerPayoutCents = unitCents * actualUnits;
 
         ServerPlayer shopOwner = seller.getServer().getPlayerList().getPlayer(payload.shopOwnerUUID());
         boolean ownerCanPay;
         if (shopOwner != null) {
-            ownerCanPay = SellBoxEconomy.tryDeductBalance(shopOwner, sellerPayout);
+            ownerCanPay = SellBoxEconomy.tryDeductBalanceCents(shopOwner, sellerPayoutCents);
             if (ownerCanPay) ModPayloads.sendBalanceToPlayer(shopOwner);
         } else {
-            ownerCanPay = SellBoxConfig.tryDeductPendingBalance(payload.shopOwnerUUID(), sellerPayout);
+            ownerCanPay = SellBoxConfig.tryDeductPendingBalance(payload.shopOwnerUUID(), sellerPayoutCents);
         }
 
         if (!ownerCanPay) {
@@ -494,7 +503,7 @@ public record PlayerShopTradePayload(
             }
         }
 
-        SellBoxEconomy.addBalance(seller, sellerPayout);
+        SellBoxEconomy.addBalanceCents(seller, sellerPayoutCents);
         ModPayloads.sendBalanceToPlayer(seller);
 
         ItemStack deposited = entry.createStack(access);
@@ -503,14 +512,15 @@ public record PlayerShopTradePayload(
 
         String itemName = entry.getDisplayName().getString();
         String shopName = getShopDisplayName(payload, shopInfo, market);
-        String receiptText = String.format("%s 向 %s 出售了 %s x%d，获得 %d 金币",
-                seller.getName().getString(), shopName, itemName, actualUnits, sellerPayout);
+        String payoutText = com.sellbox.mod.util.MoneyFormat.formatCents(sellerPayoutCents);
+        String receiptText = String.format("%s 向 %s 出售了 %s x%d，获得 %s 金币",
+                seller.getName().getString(), shopName, itemName, actualUnits, payoutText);
         market.writeReceipt(seller.getName().getString(), receiptText);
 
         com.sellbox.mod.extras.ExtrasMailbox.record(seller, "sale", com.sellbox.mod.extras.ExtrasMailbox.SRC_MARKET, entry.itemId().toString(),
-                toSell, sellerPayout);
+                toSell, sellerPayoutCents);
         com.sellbox.mod.extras.ExtrasNotices.sale(seller, "extras.notice.sale.title", new Object[0],
-                "extras.notice.sale.text", new Object[]{toSell, sellerPayout});
+                "extras.notice.sale.text", new Object[]{toSell, payoutText});
 
         ModPayloads.sendCloseScreen(seller, "message.sellbox.sell_success");
     }

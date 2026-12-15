@@ -57,6 +57,7 @@ public class EditItemScreen extends Screen {
         this.priceBox = new EditBox(this.font, GuiDraw.innerTextX(left + 60), GuiDraw.innerTextY(top + 90, 16), GuiDraw.innerWidth(80), 16,
                 Component.literal("价格"));
         this.priceBox.setBordered(false);
+        this.priceBox.setFilter(s -> s.matches("\\d*(\\.\\d*)?"));
         this.priceBox.setValue(originalEntry != null ? String.valueOf(originalEntry.price()) : "1");
         this.addRenderableWidget(this.priceBox);
 
@@ -93,10 +94,11 @@ public class EditItemScreen extends Screen {
         ResourceLocation itemId = ResourceLocation.tryParse(idStr);
         if (itemId == null) return;
 
-        int price;
+        double price;
         try {
-            price = Integer.parseInt(priceBox.getValue().trim());
+            price = Double.parseDouble(priceBox.getValue().trim());
             if (price < 0) price = 0;
+            price = com.sellbox.mod.util.MoneyFormat.normalize(price);
         } catch (NumberFormatException e) {
             return;
         }

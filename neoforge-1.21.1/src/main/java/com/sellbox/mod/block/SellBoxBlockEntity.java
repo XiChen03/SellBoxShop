@@ -273,14 +273,16 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
     }
 
     public Component getDisplayName() {
-        int pending = (owner != null) ? SellBoxConfig.getPendingBalance(owner) : 0;
-        if (pending > 0) {
-            return Component.translatable("block.sellbox.sell_box_with_balance", String.valueOf(pending));
+        long pendingCents = (owner != null) ? SellBoxConfig.getPendingBalance(owner) : 0L;
+        if (pendingCents > 0) {
+            return Component.translatable("block.sellbox.sell_box_with_balance",
+                    com.sellbox.mod.util.MoneyFormat.formatCents(pendingCents));
         }
         return Component.translatable("block.sellbox.sell_box");
     }
 
-    public static record SoldEntry(Component itemName, int count, int totalValue, ResourceLocation itemId) {}
+    /** totalValue 单位：分 */
+    public static record SoldEntry(Component itemName, int count, long totalValue, ResourceLocation itemId) {}
     private static final int MAX_RECEIPT_LINES = 8;
 
     /** 收据合并用：同一物品无论占了几个槽位、数量多少，都累加成一行 */
@@ -301,7 +303,7 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
         if (owner == null) return;
 
         Map<ResourceLocation, SoldGroup> soldGroups = new LinkedHashMap<>();
-        long totalValue = 0;
+        long totalValueCents = 0;
         int soldCount = 0;
         List<Integer> soldSlots = new ArrayList<>();
 
@@ -310,15 +312,16 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
             ItemStack stack = items.get(i);
             if (stack.isEmpty()) continue;
 
-            int price = SellBoxConfig.getPrice(stack, level.registryAccess());
+            double price = com.sellbox.mod.shop.MarketRateConfig.applyPriceExact(
+                    SellBoxConfig.getPrice(stack, level.registryAccess()));
             if (price <= 0) {
                 // 未定价：整箱跳过，留箱子里不动
                 // （曾经在这里就 items.set(i, EMPTY) 清空，导致一箱没定价的物品被静默销毁）
                 continue;
             }
 
-            long stackValue = (long) price * stack.getCount();
-            totalValue += stackValue;
+            long stackValue = com.sellbox.mod.util.MoneyFormat.toCents(price) * stack.getCount();
+            totalValueCents += stackValue;
             soldCount += stack.getCount();
 
             ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
@@ -333,13 +336,7 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
             soldSlots.add(i);
         }
 
-        if (totalValue <= 0 || soldCount <= 0) return;
-
-        // 单次出货金额超过 int 上限时不结算：宁可留着，也不静默吞掉超出的价值
-        if (totalValue > Integer.MAX_VALUE) {
-            SellBoxMod.LOGGER.error("Sell box payout {} exceeds int limit, sale cancelled (items kept) @ {}", totalValue, worldPosition);
-            return;
-        }
+        if (totalValueCents <= 0 || soldCount <= 0) return;
 
         // 全部槽位结算完再截断：同种物品已合并，不会因为撞到行数上限被拆成"每 64 个一行"
         List<SoldEntry> soldEntries = new ArrayList<>();
@@ -348,12 +345,12 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
             soldEntries.add(new SoldEntry(
                     group.itemName,
                     (int) Math.min(group.count, Integer.MAX_VALUE),
-                    (int) Math.min(group.value, Integer.MAX_VALUE),
+                    group.value,
                     group.itemId
             ));
         }
 
-        int value = (int) totalValue;
+        long valueCents = totalValueCents;
 
         // Fill coin bag first if present
         int bagFill = 0;
@@ -362,15 +359,16 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
         if (bagPresent) {
             int bagCoins = CoinBagItem.getCoins(bagStack);
             int canFit = CoinBagItem.MAX_CAPACITY - bagCoins;
-            bagFill = Math.min(value, canFit);
+            // 钱袋只装整数金币，只装整分对齐的部分；余下的分继续留在余额/离线收益里
+            bagFill = (int) Math.min(canFit, valueCents / 100L);
         }
-        int remainder = value - bagFill;
+        long remainderCents = valueCents - (long) bagFill * 100L;
 
         Player player = level.getPlayerByUUID(owner);
         boolean ownerOnline = player instanceof ServerPlayer;
-        if (!ownerOnline && remainder > 0) {
+        if (!ownerOnline && remainderCents > 0) {
             // 离线收益先落盘再清物品：写盘失败就整箱原样留下，绝不吞物品
-            if (!SellBoxConfig.addPendingBalance(owner, remainder)) {
+            if (!SellBoxConfig.addPendingBalance(owner, remainderCents)) {
                 SellBoxMod.LOGGER.error("Pending balance save failed, sale cancelled (items kept) owner={} @ {}", owner, worldPosition);
                 return;
             }
@@ -385,8 +383,8 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
         }
 
         if (player instanceof ServerPlayer serverPlayer) {
-            if (remainder > 0) {
-                SellBoxEconomy.addBalance(serverPlayer, remainder);
+            if (remainderCents > 0) {
+                SellBoxEconomy.addBalanceCents(serverPlayer, remainderCents);
                 ModPayloads.sendBalanceToPlayer(serverPlayer);
             }
             level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.5F, 1.2F);
@@ -397,9 +395,9 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
                         sold.itemId() == null ? null : sold.itemId().toString(),
                         sold.count(), sold.totalValue());
             }
-            sendOnlineReceipt(serverPlayer, soldEntries, soldCount, value, bagFill, worldPosition);
+            sendOnlineReceipt(serverPlayer, soldEntries, soldCount, valueCents, bagFill, worldPosition);
         }
-        appendReceiptToBook(soldEntries, value, bagFill, !ownerOnline);
+        appendReceiptToBook(soldEntries, valueCents, bagFill, !ownerOnline);
 
         setChanged();
         sync();
@@ -424,7 +422,7 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
                 merged.add(new SoldEntry(
                         group.itemName,
                         (int) Math.min(group.count, Integer.MAX_VALUE),
-                        (int) Math.min(group.value, Integer.MAX_VALUE),
+                        group.value,
                         group.itemId));
             }
             sendReceiptToPlayer(player, merged, totalCount, totalValue, new ArrayList<>(bagPositions));
@@ -458,7 +456,7 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
         }
     }
 
-    private static void sendOnlineReceipt(ServerPlayer player, List<SoldEntry> entries, int totalCount, int totalValue, int bagFill, BlockPos pos) {
+    private static void sendOnlineReceipt(ServerPlayer player, List<SoldEntry> entries, int totalCount, long totalValueCents, int bagFill, BlockPos pos) {
         PendingReceipt pending = PENDING_RECEIPTS.computeIfAbsent(player.getUUID(), uuid -> new PendingReceipt());
         for (SoldEntry sold : entries) {
             SoldGroup group = pending.groups.get(sold.itemId());
@@ -470,7 +468,7 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
             group.value += sold.totalValue();
         }
         pending.totalCount += totalCount;
-        pending.totalValue += totalValue;
+        pending.totalValue += totalValueCents;
         if (bagFill > 0) {
             pending.bagPositions.add(pos.immutable());
         }
@@ -484,7 +482,7 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
         Component titleSub = Component.translatable("message.sellbox.receipt_sold", totalCount)
                 .append(Component.literal("  "))
                 .append(Component.translatable("item.sellbox.gold_coin"))
-                .append(Component.literal(" x" + totalValue))
+                .append(Component.literal(" x" + com.sellbox.mod.util.MoneyFormat.formatCents(totalValue)))
                 .withStyle(net.minecraft.ChatFormatting.YELLOW);
 
         player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 15));
@@ -504,21 +502,23 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
 
         for (SoldEntry entry : entries) {
             String itemName = entry.itemName().getString();
-            String lineStr = "※ " + itemName + " x" + entry.count() + "  ◆" + entry.totalValue();
+            String valueText = com.sellbox.mod.util.MoneyFormat.formatCents(entry.totalValue());
+            String lineStr = "※ " + itemName + " x" + entry.count() + "  ◆" + valueText;
             contentStrs.add(lineStr);
 
             MutableComponent comp = Component.literal("※ ").withColor(greenColor)
                     .append(entry.itemName().copy().withColor(greenColor))
                     .append(Component.literal(" x" + entry.count()).withColor(yellowColor))
-                    .append(Component.literal("  ◆" + entry.totalValue()).withColor(yellowColor));
+                    .append(Component.literal("  ◆" + valueText).withColor(yellowColor));
             contentComps.add(comp);
         }
 
         ItemStack goldCoin = new ItemStack(com.sellbox.mod.registry.ModItems.GOLD_COIN.get());
-        String totalStr = Component.translatable("message.sellbox.receipt_total", totalValue).getString()
+        String totalText = com.sellbox.mod.util.MoneyFormat.formatCents(totalValue);
+        String totalStr = Component.translatable("message.sellbox.receipt_total", totalText).getString()
                 + " " + goldCoin.getHoverName().getString();
         contentStrs.add(totalStr);
-        contentComps.add(Component.translatable("message.sellbox.receipt_total", totalValue).withColor(yellowColor)
+        contentComps.add(Component.translatable("message.sellbox.receipt_total", totalText).withColor(yellowColor)
                 .append(Component.literal(" ").withColor(yellowColor))
                 .append(goldCoin.getHoverName().copy().withColor(yellowColor)));
 
@@ -599,7 +599,7 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
         return digits[tens] + "十" + (ones == 0 ? "" : digits[ones]);
     }
 
-    private void appendReceiptToBook(List<SoldEntry> entries, int totalValue, int bagFill, boolean ownerOffline) {
+    private void appendReceiptToBook(List<SoldEntry> entries, long totalValue, int bagFill, boolean ownerOffline) {
         if (level == null || level.isClientSide) return;
 
         MutableComponent page = Component.literal("收据" + toChineseNumeral(1));
@@ -621,11 +621,11 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
             page = page.append(Component.literal("\n"))
                     .append(entry.itemName())
                     .append(Component.literal(" x" + entry.count() + "  "))
-                    .append(Component.literal(String.valueOf(entry.totalValue())));
+                    .append(Component.literal(com.sellbox.mod.util.MoneyFormat.formatCents(entry.totalValue())));
         }
 
         page = page.append(Component.literal("\n"))
-                .append(Component.literal("总收益 " + totalValue + " "))
+                .append(Component.literal("总收益 " + com.sellbox.mod.util.MoneyFormat.formatCents(totalValue) + " "))
                 .append(new ItemStack(com.sellbox.mod.registry.ModItems.GOLD_COIN.get()).getHoverName());
 
         // 主人不在线时钱先记在离线收益里，上线后才入余额，收据上要说清楚
@@ -664,15 +664,20 @@ public class SellBoxBlockEntity extends BlockEntity implements Container {
         if (owner == null || bagStack.isEmpty() || level == null) return false;
         if (level.isClientSide) return false;
 
-        int pending = SellBoxConfig.getPendingBalance(owner);
-        if (pending <= 0) return false;
+        long pendingCents = SellBoxConfig.getPendingBalance(owner);
+        if (pendingCents <= 0) return false;
 
         int bagCoins = CoinBagItem.getCoins(bagStack);
         int canFit = CoinBagItem.MAX_CAPACITY - bagCoins;
         if (canFit <= 0) return false;
 
+        // 钱袋只装整数金币：只扣整元部分，不足一元的分继续留在离线收益里
+        long maxTakeCents = Math.min(pendingCents, (long) canFit * 100L) / 100L * 100L;
+        if (maxTakeCents <= 0) return false;
+
         // 先扣减（会立即落盘）再塞钱袋，崩溃窗口内不会白送
-        int toAdd = SellBoxConfig.deductPendingBalance(owner, canFit);
+        long takenCents = SellBoxConfig.deductPendingBalance(owner, maxTakeCents);
+        int toAdd = (int) (takenCents / 100L);
         if (toAdd <= 0) return false;
 
         CoinBagItem.setCoins(bagStack, bagCoins + toAdd);

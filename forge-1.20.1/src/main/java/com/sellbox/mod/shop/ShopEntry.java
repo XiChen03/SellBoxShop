@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
 public record ShopEntry(
         ResourceLocation itemId,
         TradeType tradeType,
-        int price,
+        double price,
         String entryType,
         String extraData,
         boolean requireOp,
@@ -29,7 +29,7 @@ public record ShopEntry(
         boolean limitPerPlayer
 ) {
     /** 兼容旧调用点：等价于「无限限量」 */
-    public ShopEntry(ResourceLocation itemId, TradeType tradeType, int price,
+    public ShopEntry(ResourceLocation itemId, TradeType tradeType, double price,
                      String entryType, String extraData, boolean requireOp, int quantity, String customName,
                      @Nullable ResourceLocation barterItemId, int barterItemQty,
                      @Nullable Long requiredQuestId, @Nullable String requiredQuestName,
@@ -40,16 +40,16 @@ public record ShopEntry(
                 nbt, strictMatch, barterNbt, barterStrictMatch, 0, false);
     }
 
-    public ShopEntry(ResourceLocation itemId, TradeType tradeType, int price) {
+    public ShopEntry(ResourceLocation itemId, TradeType tradeType, double price) {
         this(itemId, tradeType, price, "item", "", false, 1, "", null, 1, null, null, null, false, null, false, 0, false);
     }
 
-    public ShopEntry(ResourceLocation itemId, TradeType tradeType, int price,
+    public ShopEntry(ResourceLocation itemId, TradeType tradeType, double price,
                      String entryType, String extraData, boolean requireOp, int quantity, String customName) {
         this(itemId, tradeType, price, entryType, extraData, requireOp, quantity, customName, null, 1, null, null, null, false, null, false, 0, false);
     }
 
-    public ShopEntry(ResourceLocation itemId, TradeType tradeType, int price,
+    public ShopEntry(ResourceLocation itemId, TradeType tradeType, double price,
                      String entryType, String extraData, boolean requireOp, int quantity, String customName,
                      @Nullable ResourceLocation barterItemId, int barterItemQty,
                      @Nullable Long requiredQuestId, @Nullable String requiredQuestName) {
@@ -57,7 +57,7 @@ public record ShopEntry(
                 barterItemId, barterItemQty, requiredQuestId, requiredQuestName, null, false, null, false, 0, false);
     }
 
-    public ShopEntry(ResourceLocation itemId, TradeType tradeType, int price,
+    public ShopEntry(ResourceLocation itemId, TradeType tradeType, double price,
                      String entryType, String extraData, boolean requireOp, int quantity, String customName,
                      @Nullable ResourceLocation barterItemId, int barterItemQty,
                      @Nullable Long requiredQuestId, @Nullable String requiredQuestName,
@@ -77,19 +77,19 @@ public record ShopEntry(
         return tradeLimit > 0;
     }
 
-    public static ShopEntry item(ResourceLocation itemId, TradeType tradeType, int price) {
+    public static ShopEntry item(ResourceLocation itemId, TradeType tradeType, double price) {
         return new ShopEntry(itemId, tradeType, price, "item", "", false, 1, "", null, 1, null, null, null, false, null, false, 0, false);
     }
 
-    public static ShopEntry item(ResourceLocation itemId, TradeType tradeType, int price, int quantity) {
+    public static ShopEntry item(ResourceLocation itemId, TradeType tradeType, double price, int quantity) {
         return new ShopEntry(itemId, tradeType, price, "item", "", false, quantity, "", null, 1, null, null, null, false, null, false, 0, false);
     }
 
-    public static ShopEntry item(ResourceLocation itemId, TradeType tradeType, int price, int quantity, String customName) {
+    public static ShopEntry item(ResourceLocation itemId, TradeType tradeType, double price, int quantity, String customName) {
         return new ShopEntry(itemId, tradeType, price, "item", "", false, quantity, customName, null, 1, null, null, null, false, null, false, 0, false);
     }
 
-    public static ShopEntry itemWithNbt(ResourceLocation itemId, TradeType tradeType, int price, int quantity,
+    public static ShopEntry itemWithNbt(ResourceLocation itemId, TradeType tradeType, double price, int quantity,
                                         String customName, @Nullable CompoundTag nbt, boolean strictMatch) {
         return new ShopEntry(itemId, tradeType, price, "item", "", false, quantity, customName, null, 1, null, null, nbt, strictMatch, null, false);
     }
@@ -105,15 +105,15 @@ public record ShopEntry(
                 offerItemId, offerQty, null, null, goodsNbt, goodsStrictMatch, offerNbt, offerStrictMatch, 0, false);
     }
 
-    public static ShopEntry command(String command, int price, boolean requireOp, ResourceLocation icon) {
+    public static ShopEntry command(String command, double price, boolean requireOp, ResourceLocation icon) {
         return new ShopEntry(icon, TradeType.BUY, price, "command", command, requireOp, 1, "", null, 1, null, null, null, false, null, false, 0, false);
     }
 
-    public static ShopEntry command(String command, int price, boolean requireOp, ResourceLocation icon, String customName) {
+    public static ShopEntry command(String command, double price, boolean requireOp, ResourceLocation icon, String customName) {
         return new ShopEntry(icon, TradeType.BUY, price, "command", command, requireOp, 1, customName, null, 1, null, null, null, false, null, false, 0, false);
     }
 
-    public static ShopEntry xp(int xpAmount, int price) {
+    public static ShopEntry xp(int xpAmount, double price) {
         return new ShopEntry(new ResourceLocation("experience_bottle"), TradeType.BUY, price, "xp", String.valueOf(xpAmount), false, 1, "", null, 1, null, null, null, false, null, false, 0, false);
     }
 

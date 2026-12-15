@@ -108,7 +108,9 @@ public class ModernTradeConfirmScreen extends Screen {
                         parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity, 0, entry.nbt()));
             } else {
                 PacketDistributor.sendToServer(new TradePayload(
-                        parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity, entry.price() * quantity, entry.nbt()));
+                        parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity,
+                        com.sellbox.mod.util.MoneyFormat.fromCents(
+                                com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantity), entry.nbt()));
             }
             this.minecraft.setScreen(parentScreen);
         } catch (NumberFormatException ignored) {}
@@ -148,7 +150,8 @@ public class ModernTradeConfirmScreen extends Screen {
 
         // 单价
         if (!("barter".equals(entry.entryType()) && entry.barterItemId() != null)) {
-            drawText(g, font, "Price: @" + com.sellbox.mod.util.MoneyFormat.format(entry.price()), left + (int)(15 * scale), top + (int)(30 * scale), T.textPrice);
+            drawText(g, font, "Price: @" + com.sellbox.mod.util.MoneyFormat.format(entry.price()),
+                    left + (int)(15 * scale), top + (int)(30 * scale), T.textPrice);
         }
 
         // 物品图标
@@ -164,8 +167,10 @@ public class ModernTradeConfirmScreen extends Screen {
                 GuiDraw.innerWidth((int)(64 * scale)), (int)(16 * scale), quantityBox.isFocused());
 
         // 总价
-        int total = entry.price() * quantityCache;
-        drawCenteredText(g, font, "Total: @" + com.sellbox.mod.util.MoneyFormat.format(total), cx, top + popupH - (int)(22 * scale), T.textTotal);
+        double total = com.sellbox.mod.util.MoneyFormat.fromCents(
+                com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantityCache);
+        drawCenteredText(g, font, "Total: @" + com.sellbox.mod.util.MoneyFormat.format(total),
+                cx, top + popupH - (int)(22 * scale), T.textTotal);
 
         super.render(g, mx, my, pt);
     }

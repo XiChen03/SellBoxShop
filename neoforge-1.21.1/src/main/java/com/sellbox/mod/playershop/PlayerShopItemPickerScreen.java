@@ -328,7 +328,7 @@ public class PlayerShopItemPickerScreen extends Screen {
                 GuiDraw.innerWidth(priceBoxW), priceBoxH - 2, Component.literal(""));
         priceBox.setBordered(false);
         priceBox.setMaxLength(9);
-        priceBox.setFilter(s -> s.matches("\\d*"));
+        priceBox.setFilter(s -> s.matches("\\d*(\\.\\d*)?"));
         if (editEntry != null) {
             priceBox.setValue(String.valueOf(editEntry.price()));
         }
@@ -531,14 +531,16 @@ public class PlayerShopItemPickerScreen extends Screen {
             PacketDistributor.sendToServer(new PlayerShopEditPayload(action, idx, goodsId, goodsQty, offerQty, cName, marketPos, ShopEntry.TradeType.SELL, offerId, offerQty, targetUuid, goodsNbtStr, barterOfferStrict, offerNbtStr, barterGoodsStrict));
         } else {
             if (selectedItem == null) return;
-            int price;
+            double price;
             String priceText = priceBox != null ? priceBox.getValue().trim() : "";
             if (priceText.isEmpty()) {
                 price = 1;
             } else {
                 try {
-                    price = Integer.parseInt(priceText);
-                    if (price < 1) price = 1;
+                    price = Double.parseDouble(priceText);
+                    if (price <= 0) price = 0.01D;
+                    price = com.sellbox.mod.util.MoneyFormat.normalize(price);
+                    if (price <= 0) price = 0.01D;
                 } catch (NumberFormatException e) { return; }
             }
             int qty;

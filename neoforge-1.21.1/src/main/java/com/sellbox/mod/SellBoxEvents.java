@@ -182,19 +182,20 @@ public class SellBoxEvents {
                 pendingOfflineNotify.remove(uuid);
                 playerLoginPos.remove(uuid);
 
-                int pending = SellBoxConfig.getPendingBalance(uuid);
-                int amount = 0;
-                if (pending > 0) {
+                long pendingCents = SellBoxConfig.getPendingBalance(uuid);
+                long amountCents = 0L;
+                if (pendingCents > 0) {
                     // 先扣减并落盘，扣成功再入账：崩溃窗口内不会重复发放
-                    int collected = SellBoxConfig.deductPendingBalance(uuid, pending);
+                    long collected = SellBoxConfig.deductPendingBalance(uuid, pendingCents);
                     if (collected > 0) {
-                        SellBoxEconomy.addBalance(player, collected);
+                        SellBoxEconomy.addBalanceCents(player, collected);
                         ModPayloads.sendBalanceToPlayer(player);
-                        amount = collected;
+                        amountCents = collected;
                     }
                 }
                 player.displayClientMessage(
-                        Component.translatable("message.sellbox.offline_earnings", amount),
+                        Component.translatable("message.sellbox.offline_earnings",
+                                com.sellbox.mod.util.MoneyFormat.formatCents(amountCents)),
                         true
                 );
             }

@@ -164,7 +164,8 @@ public final class ExtrasConfigFile {
     public static final class CrateSet {
         public String id = "";
         public String name = "";
-        public long price = 100L;
+        /** 开箱单价（支持小数，两位小数精度） */
+        public double price = 100.0D;
         public final List<CrateItem> items = new ArrayList<>();
         /** 保底品质：累计多少次没出到该品质及以上时强制出一件（common = 不启用） */
         public String pityRarity = "common";
@@ -273,8 +274,10 @@ public final class ExtrasConfigFile {
                     CrateSet cs = new CrateSet();
                     cs.id = o.has("id") ? o.get("id").getAsString() : "";
                     cs.name = o.has("name") ? o.get("name").getAsString() : cs.id;
-                    cs.price = o.has("price") ? o.get("price").getAsLong() : 100L;
-                    cs.price = Math.max(0L, Math.min(ExtrasConfig.CRATE_MAX_PRICE, cs.price));
+                    // 兼容旧 JSON 的整数价格（getAsDouble 可直接读取整数）
+                    cs.price = o.has("price") ? o.get("price").getAsDouble() : 100.0D;
+                    cs.price = com.sellbox.mod.util.MoneyFormat.normalize(
+                            Math.max(0.0D, Math.min((double) ExtrasConfig.CRATE_MAX_PRICE, cs.price)));
                     cs.pityRarity = normalizeRarity(o.has("pityRarity") ? o.get("pityRarity").getAsString() : "common");
                     cs.pityCount = Math.max(0, Math.min(10_000, o.has("pityCount") ? o.get("pityCount").getAsInt() : 0));
                     if (o.has("icon")) cs.icon = readItem(o.getAsJsonObject("icon"));
@@ -715,7 +718,7 @@ public final class ExtrasConfigFile {
         CrateSet c = new CrateSet();
         c.id = id;
         c.name = base;
-        c.price = 100L;
+        c.price = 100.0D;
         crates.add(c);
         markDirty();
         return c;
@@ -726,10 +729,11 @@ public final class ExtrasConfigFile {
         markDirty();
     }
 
-    public static void setCratePrice(String id, long price) {
+    public static void setCratePrice(String id, double price) {
         CrateSet c = crateOf(id);
         if (c == null) return;
-        c.price = Math.max(0L, Math.min(ExtrasConfig.CRATE_MAX_PRICE, price));
+        c.price = com.sellbox.mod.util.MoneyFormat.normalize(
+                Math.max(0.0D, Math.min((double) ExtrasConfig.CRATE_MAX_PRICE, price)));
         markDirty();
     }
 

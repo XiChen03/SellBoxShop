@@ -29,7 +29,7 @@ public class PlayerShopEditHandler {
 
     private static ShopEntry buildBarterEntry(ModNetwork.PlayerShopEditPacket msg) {
         return new ShopEntry(msg.itemId(), ShopEntry.TradeType.SELL, 0, "barter", "",
-                false, msg.price() > 0 ? msg.price() : 1, msg.customName(),
+                false, msg.price() > 0 ? (int) Math.round(msg.price()) : 1, msg.customName(),
                 msg.barterItemId(), msg.quantity() > 0 ? msg.quantity() : 1, null, null,
                 parseNbt(msg.nbt()), msg.strictMatch(),
                 parseNbt(msg.barterNbt()), msg.barterStrictMatch());
@@ -59,11 +59,11 @@ public class PlayerShopEditHandler {
 
         switch (action) {
             case "add_item" -> {
-                if (msg.price() < 1) return;
+                if (msg.price() <= 0) return;
                 PlayerShopConfig.addItem(targetUUID, buildItemEntry(msg));
             }
             case "edit_item" -> {
-                if (msg.price() < 1) return;
+                if (msg.price() <= 0) return;
                 PlayerShopConfig.updateItem(targetUUID, msg.index(), buildItemEntry(msg));
             }
             case "add_barter_item" -> {

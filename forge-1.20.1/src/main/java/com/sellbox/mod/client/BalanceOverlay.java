@@ -8,6 +8,7 @@ import com.sellbox.mod.util.MoneyFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -53,7 +54,8 @@ public class BalanceOverlay {
             animationStart = 0;
             animating = false;
         }
-        if (mc.screen instanceof InventoryScreen) return;
+        if (mc.screen instanceof InventoryScreen
+                || mc.screen instanceof CreativeModeInventoryScreen) return;
 
         GuiGraphics gui = event.getGuiGraphics();
         int iconSize = 16;

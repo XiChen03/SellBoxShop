@@ -111,17 +111,21 @@ public class SellBoxModClient {
         public static void onItemTooltip(ItemTooltipEvent event) {
             ItemStack stack = event.getItemStack();
             String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-            Integer price = ModNetwork.clientPrices.get(id);
+            Double price = ModNetwork.clientPrices.get(id);
             // NBT 精确级价格优先（如酒品质 BrewLevel）
             if (stack.getTag() != null) {
-                Integer exact = ModNetwork.clientPrices.get(id + "|" + stack.getTag().toString());
+                Double exact = ModNetwork.clientPrices.get(id + "|" + stack.getTag().toString());
                 if (exact != null) price = exact;
             }
             if (price != null && price > 0) {
                 if (Screen.hasShiftDown()) {
-                    event.getToolTip().add(Component.translatable("tooltip.sellbox.total_price", String.valueOf(price * stack.getCount())).withStyle(ChatFormatting.YELLOW));
+                    event.getToolTip().add(Component.translatable("tooltip.sellbox.total_price",
+                            com.sellbox.mod.shop.MarketRateConfig.priceLabel(
+                                    price * stack.getCount(), true)).withStyle(ChatFormatting.YELLOW));
                 } else {
-                    event.getToolTip().add(Component.translatable("tooltip.sellbox.unit_price", String.valueOf(price)).withStyle(ChatFormatting.GOLD));
+                    event.getToolTip().add(Component.translatable("tooltip.sellbox.unit_price",
+                            com.sellbox.mod.shop.MarketRateConfig.priceLabel(price, true))
+                            .withStyle(ChatFormatting.GOLD));
                     event.getToolTip().add(Component.translatable("tooltip.sellbox.shift_hint").withStyle(ChatFormatting.GREEN, ChatFormatting.ITALIC));
                 }
             }

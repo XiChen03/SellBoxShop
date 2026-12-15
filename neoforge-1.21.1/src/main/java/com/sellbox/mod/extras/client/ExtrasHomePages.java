@@ -294,6 +294,10 @@ final class ExtrasHomePages {
         // 「附手持物」勾选框，跟在金币框右边
         host.chk(g, l + 44 + 60 + 6, base + 56, 8, host.composeAttach,
                 ExtrasUi.tr("extras.compose.attach"), mx, my, () -> host.composeAttach = !host.composeAttach);
+        host.button(g, l + 124, base + 78, 76, 16,
+                "选择附件(" + host.composeAttachSlots.size() + ")", false, mx, my,
+                () -> net.minecraft.client.Minecraft.getInstance().setScreen(
+                        new ExtrasAttachPickerScreen(host, false)));
 
         // 发送 / 取消
         host.button(g, l, base + 78, 56, 16, ExtrasUi.tr("extras.compose.send"), true, mx, my, () -> submitCompose(host));
@@ -378,7 +382,7 @@ final class ExtrasHomePages {
             ExtrasNoticeQueue.pushPlain(ExtrasUi.tr("extras.msg.mail_empty"), "error");
             return;
         }
-        ExtrasActions.mailSend(target, title, content, money, host.composeAttach);
+        ExtrasActions.mailSend(target, title, content, money, host.composeAttach, host.composeAttachSlots);
         // 不在这里关闭：等服务器确认成功后再关，失败时保留草稿
     }
 

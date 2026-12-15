@@ -314,7 +314,7 @@ public class PlayerShopItemPickerScreen extends Screen {
                 GuiDraw.innerWidth(priceBoxW), priceBoxH - 2, Component.literal(""));
         priceBox.setBordered(false);
         priceBox.setMaxLength(9);
-        priceBox.setFilter(s -> s.matches("\\d*"));
+        priceBox.setFilter(s -> s.matches("\\d*(\\.\\d*)?"));
         if (editEntry != null) {
             priceBox.setValue(String.valueOf(editEntry.price()));
         }
@@ -500,12 +500,14 @@ public class PlayerShopItemPickerScreen extends Screen {
                     offerStack != null && !offerStack.isEmpty() && offerStack.getTag() != null ? offerStack.getTag().toString() : "", offerStrictMatch));
         } else {
             if (selectedItem == null) return;
-            int price;
+            double price;
             try {
                 String priceStr = priceBox != null ? priceBox.getValue() : "1";
                 if (priceStr.trim().isEmpty()) priceStr = "1";
-                price = Integer.parseInt(priceStr);
-                if (price < 1) price = 1;
+                price = Double.parseDouble(priceStr);
+                if (price <= 0) price = 0.01D;
+                price = com.sellbox.mod.util.MoneyFormat.normalize(price);
+                if (price <= 0) price = 0.01D;
             } catch (NumberFormatException e) { return; } // 非法输入 → 放弃本次确认
             int qty;
             try {

@@ -244,7 +244,7 @@ public final class ExtrasClientState {
                     CrateView v = new CrateView();
                     v.id = c.has("id") ? c.get("id").getAsString() : "";
                     v.name = c.has("name") ? c.get("name").getAsString() : "";
-                    v.price = c.has("price") ? c.get("price").getAsLong() : 0L;
+                    v.price = c.has("price") ? c.get("price").getAsDouble() : 0.0D;
                     v.pityRarity = c.has("pityRarity") ? c.get("pityRarity").getAsString() : "common";
                     v.pityCount = c.has("pityCount") ? c.get("pityCount").getAsInt() : 0;
                     v.pityNow = c.has("pityNow") ? c.get("pityNow").getAsInt() : 0;
@@ -432,7 +432,12 @@ public final class ExtrasClientState {
             String type = p.has("type") ? p.get("type").getAsString() : "";
             String itemId = p.has("item") ? p.get("item").getAsString() : "";
             int count = p.has("count") ? p.get("count").getAsInt() : 0;
-            long money = p.has("money") ? p.get("money").getAsLong() : 0L;
+            String moneyText;
+            if (p.has("moneyCents")) {
+                moneyText = com.sellbox.mod.util.MoneyFormat.formatCents(p.get("moneyCents").getAsLong());
+            } else {
+                moneyText = String.valueOf(p.has("money") ? p.get("money").getAsLong() : 0L);
+            }
             String name = itemName(itemId);
             String key = switch (type) {
                 case "sale" -> "extras.record.sale";
@@ -441,7 +446,7 @@ public final class ExtrasClientState {
                 case "exchange" -> "extras.record.exchange";
                 default -> "extras.record.other";
             };
-            return net.minecraft.network.chat.Component.translatable(key, name, count, money).getString();
+            return net.minecraft.network.chat.Component.translatable(key, name, count, moneyText).getString();
         } catch (Throwable t) {
             return "";
         }
@@ -628,7 +633,7 @@ public final class ExtrasClientState {
     public static final class CrateView {
         public String id = "";
         public String name = "";
-        public long price = 0;
+        public double price = 0.0D;
         /** 保底品质（common = 未启用） */
         public String pityRarity = "common";
         /** 保底次数，0 = 未启用 */

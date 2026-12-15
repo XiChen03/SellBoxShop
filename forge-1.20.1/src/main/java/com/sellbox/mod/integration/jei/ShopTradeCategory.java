@@ -58,26 +58,27 @@ public class ShopTradeCategory extends AbstractRecipeCategory<ShopTradeRecipe> {
 
         boolean hasInput = !recipe.inputs().isEmpty();
         boolean hasOutput = !recipe.outputs().isEmpty();
-        int price = recipe.priceAmount();
+        double price = recipe.priceAmount();
 
         int leftLabelY = 34;
         int rightLabelY = 34;
 
         if (price > 0) {
             ItemStack coin = new ItemStack(ModItems.GOLD_COIN.get());
-            coin.setCount(Math.min(price, 99));
+            coin.setCount(Math.min((int) Math.ceil(price), 99));
+            String priceText = com.sellbox.mod.util.MoneyFormat.format(price);
             if (hasOutput && !hasInput) {
                 ItemIcons.render(guiGraphics, coin, 4, 16);
                 guiGraphics.renderItemDecorations(font, coin, 4, 16);
                 int qty = recipe.outputs().get(0).getCount();
-                guiGraphics.drawString(font, "\u6240\u9700\uFF1A\u00A5" + price, 4, leftLabelY, 0xFFAA0000,GuiDraw.shadow());
+                guiGraphics.drawString(font, "\u6240\u9700\uFF1A\u00A5" + priceText, 4, leftLabelY, 0xFFAA0000,GuiDraw.shadow());
                 guiGraphics.drawString(font, "\u6240\u5F97\uFF1Ax" + qty, 70, rightLabelY, 0xFF008800,GuiDraw.shadow());
             } else if (hasInput && !hasOutput) {
                 ItemIcons.render(guiGraphics, coin, 70, 16);
                 guiGraphics.renderItemDecorations(font, coin, 70, 16);
                 int qty = recipe.inputs().get(0).getCount();
                 guiGraphics.drawString(font, "\u6240\u9700\uFF1Ax" + qty, 4, leftLabelY, 0xFFAA0000,GuiDraw.shadow());
-                guiGraphics.drawString(font, "\u6240\u5F97\uFF1A\u00A5" + price, 70, rightLabelY, 0xFF008800,GuiDraw.shadow());
+                guiGraphics.drawString(font, "\u6240\u5F97\uFF1A\u00A5" + priceText, 70, rightLabelY, 0xFF008800,GuiDraw.shadow());
             }
         } else if (hasInput && hasOutput) {
             int inputQty = recipe.inputs().get(0).getCount();

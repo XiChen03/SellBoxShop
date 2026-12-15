@@ -31,7 +31,7 @@ public record ShopDataPayload(
                 for (ShopEntry e : p.entries) {
                     buf.writeUtf(safe(e.itemId().toString()));
                     buf.writeUtf(safe(e.tradeType().name()));
-                    buf.writeVarInt(e.price());
+                    buf.writeDouble(e.price());
                     buf.writeUtf(safe(e.entryType()));
                     buf.writeUtf(safe(e.extraData()));
                     buf.writeBoolean(e.requireOp());
@@ -78,7 +78,7 @@ public record ShopDataPayload(
                 for (int i = 0; i < count; i++) {
                     ResourceLocation itemId = ResourceLocation.tryParse(buf.readUtf());
                     ShopEntry.TradeType tt = ShopEntry.TradeType.valueOf(buf.readUtf());
-                    int pr = buf.readVarInt();
+                    double pr = buf.readDouble();
                     String et = buf.readUtf();
                     String ed = buf.readUtf();
                     boolean ro = buf.readBoolean();

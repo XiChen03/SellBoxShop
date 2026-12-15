@@ -62,7 +62,7 @@ public class AddXpScreen extends Screen {
 
         this.priceBox = new EditBox(font, cx - boxW / 2 + GuiDraw.textPadX(), GuiDraw.innerTextY(top + (int)(86 * sf), boxH), GuiDraw.innerWidth(boxW), boxH, Component.literal("1"));
         this.priceBox.setBordered(false);
-        this.priceBox.setFilter(s -> s.matches("\\d*"));
+        this.priceBox.setFilter(s -> s.matches("\\d*(\\.\\d*)?"));
         if (editEntry != null) priceBox.setValue(String.valueOf(editEntry.price()));
         this.addRenderableWidget(this.priceBox);
 
@@ -78,8 +78,9 @@ public class AddXpScreen extends Screen {
         int xpAmount;
         try { xpAmount = Integer.parseInt(xpBox.getValue()); if (xpAmount < 1) xpAmount = 1; }
         catch (NumberFormatException e) { return; }
-        int price;
-        try { price = Integer.parseInt(priceBox.getValue()); if (price < 0) price = 0; }
+        double price;
+        try { price = Double.parseDouble(priceBox.getValue()); if (price < 0) price = 0;
+            price = com.sellbox.mod.util.MoneyFormat.normalize(price); }
         catch (NumberFormatException e) { return; }
         String action = editIndex >= 0 ? "edit_xp" : "add_xp";
         PacketDistributor.sendToServer(new ShopEditPayload(

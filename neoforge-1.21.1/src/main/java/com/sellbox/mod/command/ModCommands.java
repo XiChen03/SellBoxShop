@@ -2,6 +2,7 @@ package com.sellbox.mod.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.sellbox.mod.SellBoxMod;
@@ -171,7 +172,7 @@ public class ModCommands {
             entries.add(new Object[]{shopName, playerName, stats.totalEarnings(), stats.totalItemsSold()});
         }
 
-        entries.sort((a, b) -> Long.compare((long) b[2], (long) a[2]));
+        entries.sort((a, b) -> Double.compare((double) b[2], (double) a[2]));
 
         int total = entries.size();
         int totalPages = Math.max(1, (int) Math.ceil((double) total / 5));
@@ -186,7 +187,8 @@ public class ModCommands {
         for (int i = start; i < end; i++) {
             Object[] e = entries.get(i);
             msg.append(Component.literal("§7" + (i + 1) + ". §f" + e[0] + " §7- §f" + e[1]
-                    + " §7- 赚取: §a" + e[2] + " §7- 物品: §b" + e[3] + "\n"));
+                    + " §7- 赚取: §a" + com.sellbox.mod.util.MoneyFormat.format((double) e[2])
+                    + " §7- 物品: §b" + e[3] + "\n"));
         }
 
         if (totalPages > 1) {
@@ -251,22 +253,24 @@ public class ModCommands {
                                 ctx.getSource().sendFailure(Component.translatable("command.sellbox.no_item"));
                                 return 0;
                             }
-                            int price = SellBoxConfig.getPrice(held, ctx.getSource().getLevel().registryAccess());
+                            double price = SellBoxConfig.getPrice(held, ctx.getSource().getLevel().registryAccess());
                             if (price <= 0) {
                                 ctx.getSource().sendFailure(Component.translatable("command.sellbox.sell_no_price", BuiltInRegistries.ITEM.getKey(held.getItem()).toString()));
                                 return 0;
                             }
-                            int totalValue = price * held.getCount();
-                            SellBoxEconomy.addBalance(player, totalValue);
+                            long totalValueCents = com.sellbox.mod.util.MoneyFormat.toCents(price) * held.getCount();
+                            SellBoxEconomy.addBalanceCents(player, totalValueCents);
                             ModPayloads.sendBalanceToPlayer(player);
                             player.getMainHandItem().shrink(held.getCount());
-                            ctx.getSource().sendSuccess(() -> Component.translatable("command.sellbox.sell_success", totalValue, String.valueOf(price)), true);
+                            String priceText = com.sellbox.mod.util.MoneyFormat.formatCents(totalValueCents);
+                            String unitText = com.sellbox.mod.util.MoneyFormat.format(price);
+                            ctx.getSource().sendSuccess(() -> Component.translatable("command.sellbox.sell_success", priceText, unitText), true);
                             return 1;
                         }))
 
                 .then(Commands.literal("handset")
                         .requires(source -> source.hasPermission(2))
-                        .then(Commands.argument("price", IntegerArgumentType.integer(0))
+                        .then(Commands.argument("price", DoubleArgumentType.doubleArg(0))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     ItemStack held = player.getMainHandItem();
@@ -275,16 +279,18 @@ public class ModCommands {
                                         return 0;
                                     }
                                     Item item = held.getItem();
-                                    int price = IntegerArgumentType.getInteger(ctx, "price");
+                                    double price = DoubleArgumentType.getDouble(ctx, "price");
+                                    price = com.sellbox.mod.util.MoneyFormat.normalize(price);
                                     SellBoxConfig.setPrice(item, price);
                                     ModPayloads.broadcastAllPrices(ctx.getSource().getServer());
-                                    ctx.getSource().sendSuccess(() -> Component.translatable("command.sellbox.price_set", BuiltInRegistries.ITEM.getKey(item).toString(), String.valueOf(price)), true);
+                                    String priceText = com.sellbox.mod.util.MoneyFormat.format(price);
+                                    ctx.getSource().sendSuccess(() -> Component.translatable("command.sellbox.price_set", BuiltInRegistries.ITEM.getKey(item).toString(), priceText), true);
                                     return 1;
                                 })))
 
                 .then(Commands.literal("handsetnbt")
                         .requires(source -> source.hasPermission(2))
-                        .then(Commands.argument("price", IntegerArgumentType.integer(0))
+                        .then(Commands.argument("price", DoubleArgumentType.doubleArg(0))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     ItemStack held = player.getMainHandItem();
@@ -297,12 +303,14 @@ public class ModCommands {
                                         ctx.getSource().sendFailure(Component.translatable("command.sellbox.no_nbt"));
                                         return 0;
                                     }
-                                    int price = IntegerArgumentType.getInteger(ctx, "price");
+                                    double price = DoubleArgumentType.getDouble(ctx, "price");
+                                    price = com.sellbox.mod.util.MoneyFormat.normalize(price);
                                     SellBoxConfig.setPriceNbt(held, price, ctx.getSource().getLevel().registryAccess());
                                     ModPayloads.broadcastAllPrices(ctx.getSource().getServer());
                                     String finalNbt = nbtStr;
+                                    String priceText = com.sellbox.mod.util.MoneyFormat.format(price);
                                     ctx.getSource().sendSuccess(() -> Component.translatable("command.sellbox.price_set_nbt",
-                                            BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), finalNbt, String.valueOf(price)), true);
+                                            BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), finalNbt, priceText), true);
                                     return 1;
                                 })))
 
@@ -356,7 +364,7 @@ public class ModCommands {
                         .executes(ctx -> {
                             var player = ctx.getSource().getPlayerOrException();
                             ItemStack handStack = player.getMainHandItem();
-                            int price = SellBoxConfig.getPrice(handStack, ctx.getSource().getLevel().registryAccess());
+                            double price = SellBoxConfig.getPrice(handStack, ctx.getSource().getLevel().registryAccess());
                             ResourceLocation id = BuiltInRegistries.ITEM.getKey(handStack.getItem());
                             if (id.toString().equals("minecraft:air")) {
                                 ctx.getSource().sendFailure(Component.translatable("command.sellbox.no_item"));
@@ -365,7 +373,8 @@ public class ModCommands {
                                         ? " [" + com.sellbox.mod.util.ItemVariantUtil.brewNbtSnbt(handStack, ctx.getSource().getLevel().registryAccess()) + "]" : "";
                                 String suffix = nbtSuffix;
                                 ctx.getSource().sendSuccess(
-                                        () -> Component.translatable("command.sellbox.handprice", id.toString() + suffix, price), false
+                                        () -> Component.translatable("command.sellbox.handprice", id.toString() + suffix,
+                                                com.sellbox.mod.util.MoneyFormat.format(price)), false
                                 );
                             }
                             return 1;

@@ -20,11 +20,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class SellBoxConfig {
     // 物品收购价缓存（物品 -> 价格）
-    private static final Map<Item, Integer> PRICES = new ConcurrentHashMap<>();
+    private static final Map<Item, Double> PRICES = new ConcurrentHashMap<>();
     // ID+NBT 精确级价格：键 = itemId|SNBT（如 kaleidoscope_tavern:wine|{BrewLevel:6}），匹配时优先于 ID 级
-    private static final Map<String, Integer> PRICES_NBT = new ConcurrentHashMap<>();
-    // 离线待发放余额缓存（玩家UUID -> 金额）
-    private static final Map<UUID, Integer> PENDING = new ConcurrentHashMap<>();
+    private static final Map<String, Double> PRICES_NBT = new ConcurrentHashMap<>();
+    // 离线待发放余额缓存（玩家UUID -> 金额，单位：分）
+    private static final Map<UUID, Long> PENDING = new ConcurrentHashMap<>();
+    private static final int PENDING_MAGIC_CENTS = 0x53424C33;
     // 根配置目录（由 FMLPaths.CONFIGDIR 传入）
     private static Path configDir;
     // SellBox 子文件夹的引用
@@ -197,14 +198,16 @@ public class SellBoxConfig {
         shopOverrideEnabled = value;
     }
 
-    public static int getPendingBalance(UUID playerUuid) {
-        return PENDING.getOrDefault(playerUuid, 0);
+    /** 离线待发放余额，单位：分 */
+    public static long getPendingBalance(UUID playerUuid) {
+        return PENDING.getOrDefault(playerUuid, 0L);
     }
 
-    public static boolean addPendingBalance(UUID playerUuid, int amount) {
-        if (amount <= 0) return true;
-        int previous = PENDING.getOrDefault(playerUuid, 0);
-        PENDING.merge(playerUuid, amount, Integer::sum);
+    /** 增加离线待发放余额，单位：分 */
+    public static boolean addPendingBalance(UUID playerUuid, long amountCents) {
+        if (amountCents <= 0) return true;
+        long previous = PENDING.getOrDefault(playerUuid, 0L);
+        PENDING.merge(playerUuid, amountCents, Long::sum);
         // 离线收益涉及真实金钱，一改立刻落盘，避免崩溃窗口导致丢钱/重复发放
         if (!savePending()) {
             // 落盘失败：回滚内存，保持与磁盘一致；调用方据此取消本次结算
@@ -215,10 +218,11 @@ public class SellBoxConfig {
         return true;
     }
 
-    public static int deductPendingBalance(UUID playerUuid, int maxAmount) {
-        int current = PENDING.getOrDefault(playerUuid, 0);
-        if (current <= 0 || maxAmount <= 0) return 0;
-        int deducted = Math.min(current, maxAmount);
+    /** 扣减离线待发放余额，单位：分，返回实际扣减的分 */
+    public static long deductPendingBalance(UUID playerUuid, long maxCents) {
+        long current = PENDING.getOrDefault(playerUuid, 0L);
+        if (current <= 0 || maxCents <= 0) return 0L;
+        long deducted = Math.min(current, maxCents);
         if (deducted >= current) {
             PENDING.remove(playerUuid);
         } else {
@@ -228,20 +232,20 @@ public class SellBoxConfig {
         if (!savePending()) {
             // 落盘失败：回滚内存，返回 0 表示本次未扣，调用方也不会发放
             PENDING.put(playerUuid, current);
-            return 0;
+            return 0L;
         }
         return deducted;
     }
 
-    // 与 SellBoxEconomy.tryDeductBalance 对称：检查余额充足后扣款，返回是否成功
-    public static boolean tryDeductPendingBalance(UUID playerUuid, int amount) {
-        if (amount <= 0) return true;
-        int current = PENDING.getOrDefault(playerUuid, 0);
-        if (current < amount) return false;
-        if (current == amount) {
+    // 与 SellBoxEconomy.tryDeductBalance 对称：检查余额充足后扣款，返回是否成功（单位：分）
+    public static boolean tryDeductPendingBalance(UUID playerUuid, long amountCents) {
+        if (amountCents <= 0) return true;
+        long current = PENDING.getOrDefault(playerUuid, 0L);
+        if (current < amountCents) return false;
+        if (current == amountCents) {
             PENDING.remove(playerUuid);
         } else {
-            PENDING.put(playerUuid, current - amount);
+            PENDING.put(playerUuid, current - amountCents);
         }
         // 离线收益涉及真实金钱，一改立刻落盘，避免崩溃窗口导致丢钱/重复发放
         if (!savePending()) {
@@ -271,12 +275,13 @@ public class SellBoxConfig {
                 if (parts.length != 2) continue;
 
                 String itemId = parts[0].trim();
-                int price;
+                double price;
                 try {
-                    price = Integer.parseInt(parts[1].trim());
+                    price = Double.parseDouble(parts[1].trim());
                 } catch (NumberFormatException e) {
                     continue;
                 }
+                price = com.sellbox.mod.util.MoneyFormat.normalize(price);
 
                 // NBT 级价格行：itemId|SNBT=price（如 kaleidoscope_tavern:wine|{BrewLevel:6}=500）
                 int pipeIdx = itemId.indexOf('|');
@@ -335,7 +340,7 @@ public class SellBoxConfig {
         try (BufferedWriter writer = Files.newBufferedWriter(savePath, StandardCharsets.UTF_8)) {
             writer.write("# SellBox 物品收购价配置文件");
             writer.newLine();
-            writer.write("# 格式：物品ID=价格（整数）");
+            writer.write("# 格式：物品ID=价格（支持小数，如 10.50）");
             writer.newLine();
             writer.write("# NBT 精确级：物品ID|NBT=价格，例如 kaleidoscope_tavern:wine|{BrewLevel:6}=500");
             writer.newLine();
@@ -345,20 +350,20 @@ public class SellBoxConfig {
             writer.newLine();
             writer.newLine();
 
-            List<Map.Entry<Item, Integer>> sorted = new ArrayList<>(PRICES.entrySet());
+            List<Map.Entry<Item, Double>> sorted = new ArrayList<>(PRICES.entrySet());
             sorted.sort(Map.Entry.comparingByValue(Comparator.reverseOrder()));
 
-            for (Map.Entry<Item, Integer> entry : sorted) {
+            for (Map.Entry<Item, Double> entry : sorted) {
                 ResourceLocation id = BuiltInRegistries.ITEM.getKey(entry.getKey());
-                writer.write(id.toString() + "=" + entry.getValue());
+                writer.write(id.toString() + "=" + formatPrice(entry.getValue()));
                 writer.newLine();
             }
 
             // NBT 精确级价格单独追加，键即 itemId|SNBT
-            List<Map.Entry<String, Integer>> sortedNbt = new ArrayList<>(PRICES_NBT.entrySet());
+            List<Map.Entry<String, Double>> sortedNbt = new ArrayList<>(PRICES_NBT.entrySet());
             sortedNbt.sort(Map.Entry.comparingByValue(Comparator.reverseOrder()));
-            for (Map.Entry<String, Integer> entry : sortedNbt) {
-                writer.write(entry.getKey() + "=" + entry.getValue());
+            for (Map.Entry<String, Double> entry : sortedNbt) {
+                writer.write(entry.getKey() + "=" + formatPrice(entry.getValue()));
                 writer.newLine();
             }
         } catch (IOException e) {
@@ -378,25 +383,26 @@ public class SellBoxConfig {
         }
     }
 
-    public static int getPrice(Item item) {
-        return PRICES.getOrDefault(item, 0);
+    public static double getPrice(Item item) {
+        return PRICES.getOrDefault(item, 0.0D);
     }
 
     /** 按 ID+完整组件 NBT 全匹配查价：优先精确 NBT 级（itemId|SNBT），无则回退 ID 级 */
-    public static int getPrice(ItemStack stack, net.minecraft.core.HolderLookup.Provider registries) {
+    public static double getPrice(ItemStack stack, net.minecraft.core.HolderLookup.Provider registries) {
         if (stack != null && !stack.isEmpty()) {
             String key = nbtPriceKey(stack, registries);
             if (key != null) {
-                Integer exact = PRICES_NBT.get(key);
+                Double exact = PRICES_NBT.get(key);
                 if (exact != null) return exact;
             }
         }
         return getPrice(stack == null ? null : stack.getItem());
     }
 
-    public static void setPriceNbt(ItemStack stack, int price, net.minecraft.core.HolderLookup.Provider registries) {
+    public static void setPriceNbt(ItemStack stack, double price, net.minecraft.core.HolderLookup.Provider registries) {
         String key = nbtPriceKey(stack, registries);
         if (key == null) return;
+        price = com.sellbox.mod.util.MoneyFormat.normalize(price);
         if (price <= 0) {
             PRICES_NBT.remove(key);
         } else {
@@ -413,8 +419,9 @@ public class SellBoxConfig {
     }
 
     /** 直接按 itemId|SNBT 键设置 NBT 价格（客户端 GUI 用），空键防御 */
-    public static void setPriceNbtKey(String key, int price) {
+    public static void setPriceNbtKey(String key, double price) {
         if (key == null || key.isEmpty()) return;
+        price = com.sellbox.mod.util.MoneyFormat.normalize(price);
         if (price <= 0) {
             PRICES_NBT.remove(key);
         } else {
@@ -431,7 +438,7 @@ public class SellBoxConfig {
         return existed;
     }
 
-    public static Map<String, Integer> getAllPricesNbt() {
+    public static Map<String, Double> getAllPricesNbt() {
         return Collections.unmodifiableMap(PRICES_NBT);
     }
 
@@ -453,7 +460,8 @@ public class SellBoxConfig {
         return id.toString() + "|" + (snbt != null ? snbt : "{}");
     }
 
-    public static void setPrice(Item item, int price) {
+    public static void setPrice(Item item, double price) {
+        price = com.sellbox.mod.util.MoneyFormat.normalize(price);
         if (price <= 0) {
             PRICES.remove(item);
         } else {
@@ -462,8 +470,17 @@ public class SellBoxConfig {
         dirtyPricing = true;
     }
 
-    public static Map<Item, Integer> getAllPrices() {
+    public static Map<Item, Double> getAllPrices() {
         return Collections.unmodifiableMap(PRICES);
+    }
+
+    /** 价格文件输出：整数价格保持旧格式（不写 .0），小数保留两位。 */
+    private static String formatPrice(double price) {
+        double norm = com.sellbox.mod.util.MoneyFormat.normalize(price);
+        if (Math.abs(norm - Math.rint(norm)) < 1.0E-9D) {
+            return String.valueOf((long) Math.rint(norm));
+        }
+        return String.format(java.util.Locale.ROOT, "%.2f", norm);
     }
 
     public static boolean isPriced(Item item) {
@@ -489,13 +506,15 @@ public class SellBoxConfig {
         PENDING.clear();
         if (pendingFile == null || !Files.exists(pendingFile)) return;
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(pendingFile)))) {
-            int count = in.readInt();
+            int first = in.readInt();
+            boolean centsFormat = first == PENDING_MAGIC_CENTS;
+            int count = centsFormat ? in.readInt() : first;
             for (int i = 0; i < count; i++) {
                 long mostSig = in.readLong();
                 long leastSig = in.readLong();
-                int balance = in.readInt();
-                if (balance > 0) {
-                    PENDING.put(new UUID(mostSig, leastSig), balance);
+                long balanceCents = centsFormat ? in.readLong() : (long) in.readInt() * 100L;
+                if (balanceCents > 0) {
+                    PENDING.put(new UUID(mostSig, leastSig), balanceCents);
                 }
             }
         } catch (IOException e) {
@@ -513,11 +532,12 @@ public class SellBoxConfig {
             try (FileChannel channel = FileChannel.open(tmp,
                     StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
                  DataOutputStream out = new DataOutputStream(Channels.newOutputStream(channel))) {
+                out.writeInt(PENDING_MAGIC_CENTS);
                 out.writeInt(PENDING.size());
-                for (Map.Entry<UUID, Integer> entry : PENDING.entrySet()) {
+                for (Map.Entry<UUID, Long> entry : PENDING.entrySet()) {
                     out.writeLong(entry.getKey().getMostSignificantBits());
                     out.writeLong(entry.getKey().getLeastSignificantBits());
-                    out.writeInt(entry.getValue());
+                    out.writeLong(entry.getValue());
                 }
                 out.flush();
                 channel.force(true);

@@ -170,13 +170,26 @@ public final class MarketRateConfig {
         save();
     }
 
-    public static int applyPrice(int basePrice) {
-        if (basePrice <= 0) return basePrice;
-        return (int) Math.max(0, Math.round(basePrice * multiplier()));
-    }
-
-    public static double applyPriceExact(int basePrice) {
+    public static double applyPrice(double basePrice) {
         if (basePrice <= 0) return 0.0D;
         return Math.max(0.0D, basePrice * multiplier());
+    }
+
+    public static double applyPriceExact(double basePrice) {
+        if (basePrice <= 0) return 0.0D;
+        return Math.max(0.0D, basePrice * multiplier());
+    }
+
+    /** 显示价格；出售价附带本周倍率产生的额外金额。 */
+    public static String priceLabel(double basePrice, boolean sell) {
+        double exact = sell ? applyPriceExact(basePrice) : basePrice;
+        String text = com.sellbox.mod.util.MoneyFormat.format(exact);
+        if (sell) {
+            double delta = exact - basePrice;
+            if (Math.abs(delta) >= 0.005D) {
+                text += " (" + String.format("%+.2f", delta) + ")";
+            }
+        }
+        return text;
     }
 }

@@ -93,12 +93,82 @@ public class SellBoxEconomy {
         addBalanceExact(player, amount);
     }
 
+    /**
+     * 以「元」为单位的 double 金额入账：先换算为分（四舍五入），再走分接口，避免 double 直接截断丢失分。
+     */
     public static void addBalanceExact(ServerPlayer player, double amount) {
-        long cents = Math.round(amount * 100.0D);
+        addBalanceCents(player, com.sellbox.mod.util.MoneyFormat.toCents(amount));
+    }
+
+    /**
+     * 按「分」入账。内置经济直接精确记账；外部经济（Vault/VSS/SDM）只支持整数元，
+     * 这里按四舍五入换算成整数元后调用其接口。
+     */
+    public static void addBalanceCents(ServerPlayer player, long cents) {
         if (cents <= 0) return;
-        UUID uuid = player.getUUID();
-        balances.merge(uuid, cents, Long::sum);
+        if (isVaultEnabled()) {
+            VaultIntegration.addBalance(player, centsToExternalUnits(cents));
+            ModPayloads.sendBalanceToPlayer(player);
+            return;
+        }
+        if (isVssEnabled()) {
+            VSSIntegration.addMoney(player, centsToExternalUnits(cents));
+            ModPayloads.sendBalanceToPlayer(player);
+            return;
+        }
+        if (isSdmEnabled()) {
+            SDMShopIntegration.addMoney(player, centsToExternalUnits(cents));
+            ModPayloads.sendBalanceToPlayer(player);
+            return;
+        }
+        balances.merge(player.getUUID(), cents, Long::sum);
         dirty = true;
+        ModPayloads.sendBalanceToPlayer(player);
+    }
+
+    private static int centsToExternalUnits(long cents) {
+        return (int) Math.round(cents / 100.0D);
+    }
+
+    /**
+     * 按「分」扣款，余额不足返回 false。内置经济精确到分；外部经济换算成整数元。
+     */
+    public static boolean tryDeductBalanceCents(ServerPlayer player, long cents) {
+        if (cents <= 0) return true;
+        if (isVaultEnabled()) {
+            int units = centsToExternalUnits(cents);
+            boolean ok = units <= 0 || VaultIntegration.deductBalance(player, units);
+            if (ok) ModPayloads.sendBalanceToPlayer(player);
+            return ok;
+        }
+        if (isVssEnabled()) {
+            int units = centsToExternalUnits(cents);
+            if (units > 0) VSSIntegration.removeMoney(player, units);
+            ModPayloads.sendBalanceToPlayer(player);
+            return true;
+        }
+        if (isSdmEnabled()) {
+            int units = centsToExternalUnits(cents);
+            if (units > 0) SDMShopIntegration.removeMoney(player, units);
+            ModPayloads.sendBalanceToPlayer(player);
+            return true;
+        }
+        UUID uuid = player.getUUID();
+        long current = balances.getOrDefault(uuid, 0L);
+        if (current < cents) return false;
+        if (current == cents) {
+            balances.remove(uuid);
+        } else {
+            balances.put(uuid, current - cents);
+        }
+        dirty = true;
+        ModPayloads.sendBalanceToPlayer(player);
+        return true;
+    }
+
+    /** 以「元」为单位的 double 金额扣款：换算为分后走分接口。 */
+    public static boolean tryDeductBalanceExact(ServerPlayer player, double amount) {
+        return tryDeductBalanceCents(player, com.sellbox.mod.util.MoneyFormat.toCents(amount));
     }
 
     public static boolean deductBalance(ServerPlayer player, int amount) {

@@ -106,26 +106,34 @@ public class ShopJeiPlugin implements IModPlugin {
         }
 
         if ("command".equals(entryType)) {
-            ItemStack priceStack = goldCoin.copyWithCount(Math.max(1, entry.price()));
+            ItemStack priceStack = priceStack(goldCoin, entry.price());
             return new ShopTradeRecipe(List.of(priceStack), List.of(entryStack), "购买", null, category, true);
         }
 
         if ("xp".equals(entryType)) {
-            ItemStack priceStack = goldCoin.copyWithCount(Math.max(1, entry.price()));
+            ItemStack priceStack = priceStack(goldCoin, entry.price());
             return new ShopTradeRecipe(List.of(priceStack), List.of(entryStack), "购买", entry.extraData() + " 经验", category, true);
         }
 
         if (entry.tradeType() == ShopEntry.TradeType.BUY) {
-            ItemStack priceStack = goldCoin.copyWithCount(Math.max(1, entry.price()));
+            ItemStack priceStack = priceStack(goldCoin, entry.price());
             return new ShopTradeRecipe(priceStack, entryStack, "购买", null, category);
         }
 
         if (entry.tradeType() == ShopEntry.TradeType.SELL) {
-            ItemStack priceStack = goldCoin.copyWithCount(Math.max(1, entry.price()));
+            ItemStack priceStack = priceStack(goldCoin, entry.price());
             return new ShopTradeRecipe(entryStack, priceStack, "出售", null, category);
         }
 
         return null;
+    }
+
+    /** 价格金币堆：整数部分只用于图标数量，完整金额（两位小数）写在自定义名称里 */
+    private static ItemStack priceStack(ItemStack goldCoin, double price) {
+        ItemStack stack = goldCoin.copyWithCount(Math.min(99, Math.max(1, (int) Math.ceil(price))));
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                Component.literal(com.sellbox.mod.util.MoneyFormat.format(price)));
+        return stack;
     }
 
     private static ItemStack applyCustomName(ItemStack stack, String customName) {

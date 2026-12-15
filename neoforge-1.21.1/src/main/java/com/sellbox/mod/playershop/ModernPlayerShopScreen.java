@@ -248,7 +248,7 @@ public class ModernPlayerShopScreen extends Screen {
         drawCenteredText(g, font, label, x + cellW / 2, y + cellH - 18, labelColor);
 
         // 价格
-        String priceStr = "@" + item.price();
+        String priceStr = "@" + com.sellbox.mod.util.MoneyFormat.format(item.price());
         drawCenteredText(g, font, priceStr, x + cellW / 2, y + cellH - 8, T.textTotal);
     }
 

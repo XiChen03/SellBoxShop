@@ -264,9 +264,14 @@ final class ExtrasAdminPages {
                             ExtrasNoticeQueue.pushPlain(ExtrasUi.tr("extras.msg.mail_target_empty"), "error");
                             return;
                         }
-                        ExtrasActions.adminMailSend(target, title, "", money);
+                        ExtrasActions.adminMailSend(target, title, "", money, host.adminAttachSlots);
                     }
                 });
+
+        host.button(g, l + 160, t + 64, 76, 16,
+                "选择附件(" + host.adminAttachSlots.size() + ")", false, mx, my,
+                () -> net.minecraft.client.Minecraft.getInstance().setScreen(
+                        new ExtrasAttachPickerScreen(host, true)));
 
         g.drawString(host.font(), host.font().plainSubstrByWidth(
                         ExtrasUi.tr(host.adminToAll ? "extras.admin.hint_all" : "extras.admin.hint_mail"), r - l),
@@ -696,13 +701,13 @@ final class ExtrasAdminPages {
         host.button(g, r - 40, ny, 40, 14, ExtrasUi.tr("extras.admin.save"), true, mx, my, () -> {
             String name = host.adminCrateNameBox == null || host.adminCrateNameBox.getValue().trim().isEmpty()
                     ? crate.name : host.adminCrateNameBox.getValue().trim();
-            Long parsedPrice = ExtrasUi.parseLongOrNull(host.adminCratePriceBox);
+            Double parsedPrice = ExtrasUi.parseDoubleOrNull(host.adminCratePriceBox);
             if (host.adminCratePriceBox != null && !host.adminCratePriceBox.getValue().trim().isEmpty()
                     && parsedPrice == null) {
                 ExtrasNoticeQueue.pushPlain(ExtrasUi.tr("extras.msg.admin_bad_value"), "error");
                 return;
             }
-            long price = parsedPrice == null ? crate.price : parsedPrice;
+            double price = parsedPrice == null ? crate.price : parsedPrice;
             ExtrasActions.adminCrateUpdate(crate.id, name, price);
         });
 

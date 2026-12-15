@@ -106,7 +106,8 @@ final class ExtrasCratePage {
         g.drawString(host.font(), host.font().plainSubstrByWidth(crate.name,
                         Math.max(30, infoW - (pityText == null ? 0 : pityW + 8))),
                 infoX, y + 1, host.T.textTitle, GuiDraw.shadow());
-        g.drawString(host.font(), ExtrasUi.tr("extras.crate.price", crate.price),
+        g.drawString(host.font(), ExtrasUi.tr("extras.crate.price",
+                        com.sellbox.mod.util.MoneyFormat.format(crate.price)),
                 infoX, y + 12, host.T.textPrice, GuiDraw.shadow());
         g.drawString(host.font(), ExtrasUi.tr("extras.crate.pool", crate.items.size()),
                 infoX, y + 23, host.T.textMuted, GuiDraw.shadow());
@@ -120,8 +121,12 @@ final class ExtrasCratePage {
         // ── 开箱按钮（贴右下角；×N 在最右） ──
         int bh = 18;
         int by = b - bh;
+        long balanceCents = com.sellbox.mod.network.ModPayloads.clientBalanceCents >= 0
+                ? com.sellbox.mod.network.ModPayloads.clientBalanceCents
+                : (long) ExtrasClientState.balance * 100L;
+        long priceCents = Math.max(1L, com.sellbox.mod.util.MoneyFormat.toCents(crate.price));
         int batch = Math.min(com.sellbox.mod.extras.ExtrasConfig.CRATE_MAX_BATCH,
-                Math.max(1, (int) (ExtrasClientState.balance / Math.max(1L, crate.price))));
+                Math.max(1, (int) (balanceCents / priceCents)));
         int bw10 = 34;
         int bx10 = r - bw10;
         boolean afford10 = batch > 1 && !animating;
@@ -140,7 +145,7 @@ final class ExtrasCratePage {
 
         int bw = 64;
         int bx = bx10 - 6 - bw;
-        boolean afford = ExtrasClientState.balance >= crate.price;
+        boolean afford = balanceCents >= com.sellbox.mod.util.MoneyFormat.toCents(crate.price);
         String openLabel = animating ? ExtrasUi.tr("extras.crate.opening") : ExtrasUi.tr("extras.crate.open");
         boolean hover = !animating && mx >= bx && mx < bx + bw && my >= by && my < by + bh;
         GuiDraw.fillRounded(g, bx, by, bw, bh, hover && afford ? host.T.btnBgHovered : host.T.btnBgNormal);
@@ -149,7 +154,7 @@ final class ExtrasCratePage {
                 by + (bh - host.font().lineHeight) / 2 + 1,
                 animating ? host.T.textMuted : (afford ? host.T.textPrimary : host.T.textError), GuiDraw.shadow());
         if (hover && !afford) {
-            host.hoverTip = ExtrasUi.tr("extras.msg.balance_low", ExtrasClientState.balance);
+            host.hoverTip = ExtrasUi.tr("extras.msg.balance_low", com.sellbox.mod.util.MoneyFormat.formatCents(balanceCents));
             host.hoverTipX = bx + bw / 2;
             host.hoverTipY = by;
         }

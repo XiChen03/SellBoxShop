@@ -17,7 +17,7 @@ public record PlayerShopEditPayload(
         String action,
         int index,
         ResourceLocation itemId,
-        int price,
+        double price,
         int quantity,
         String customName,
         BlockPos marketPos,
@@ -31,30 +31,30 @@ public record PlayerShopEditPayload(
         String barterOfferNbt,
         boolean barterGoodsStrict
 ) implements CustomPacketPayload {
-    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, int price, int quantity,
+    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, double price, int quantity,
                                  String customName, BlockPos marketPos, ShopEntry.TradeType tradeType) {
         this(action, index, itemId, price, quantity, customName, marketPos, tradeType, null, 1, null, false, null, false, null, false);
     }
 
-    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, int price, int quantity,
+    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, double price, int quantity,
                                  String customName, BlockPos marketPos, ShopEntry.TradeType tradeType,
                                  ResourceLocation barterItemId, int barterItemQty) {
         this(action, index, itemId, price, quantity, customName, marketPos, tradeType, barterItemId, barterItemQty, null, false, null, false, null, false);
     }
 
-    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, int price, int quantity,
+    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, double price, int quantity,
                                  String customName, BlockPos marketPos, ShopEntry.TradeType tradeType,
                                  ResourceLocation barterItemId, int barterItemQty, UUID targetUuid) {
         this(action, index, itemId, price, quantity, customName, marketPos, tradeType, barterItemId, barterItemQty, targetUuid, false, null, false, null, false);
     }
 
-    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, int price, int quantity,
+    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, double price, int quantity,
                                  String customName, BlockPos marketPos, ShopEntry.TradeType tradeType,
                                  UUID targetUuid, boolean strictMatch, String nbt) {
         this(action, index, itemId, price, quantity, customName, marketPos, tradeType, null, 1, targetUuid, strictMatch, nbt, false, null, false);
     }
 
-    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, int price, int quantity,
+    public PlayerShopEditPayload(String action, int index, ResourceLocation itemId, double price, int quantity,
                                  String customName, BlockPos marketPos, ShopEntry.TradeType tradeType,
                                  ResourceLocation barterItemId, int barterItemQty, UUID targetUuid,
                                  String goodsNbt, boolean barterOfferStrict, String barterOfferNbt, boolean barterGoodsStrict) {
@@ -73,7 +73,7 @@ public record PlayerShopEditPayload(
                 buf.writeUtf(safe(payload.action()));
                 buf.writeVarInt(payload.index());
                 buf.writeResourceLocation(payload.itemId());
-                buf.writeVarInt(payload.price());
+                buf.writeDouble(payload.price());
                 buf.writeVarInt(payload.quantity());
                 buf.writeUtf(safe(payload.customName()));
                 buf.writeBlockPos(payload.marketPos());
@@ -100,7 +100,7 @@ public record PlayerShopEditPayload(
                 String action = buf.readUtf();
                 int index = buf.readVarInt();
                 ResourceLocation itemId = buf.readResourceLocation();
-                int price = buf.readVarInt();
+                double price = buf.readDouble();
                 int quantity = buf.readVarInt();
                 String customName = buf.readUtf();
                 BlockPos mp = buf.readBlockPos();
@@ -145,12 +145,12 @@ public record PlayerShopEditPayload(
                             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c该物品已被管理员加入黑名单，无法添加为商品"));
                             return;
                         }
-                        int price = Math.max(1, payload.price());
+                        double price = Math.max(0.01D, com.sellbox.mod.util.MoneyFormat.normalize(payload.price()));
                         ShopEntry entry = new ShopEntry(payload.itemId(), payload.tradeType(), price, "item", "", false, payload.quantity() > 0 ? payload.quantity() : 1, payload.customName(), null, 1, null, null, payload.strictMatch(), payload.nbt());
                         PlayerShopConfig.addItem(uuid, entry);
                     }
                     case "edit_item" -> {
-                        int price = Math.max(1, payload.price());
+                        double price = Math.max(0.01D, com.sellbox.mod.util.MoneyFormat.normalize(payload.price()));
                         ShopEntry entry = new ShopEntry(payload.itemId(), payload.tradeType(), price, "item", "", false, payload.quantity() > 0 ? payload.quantity() : 1, payload.customName(), null, 1, null, null, payload.strictMatch(), payload.nbt());
                         PlayerShopConfig.updateItem(uuid, payload.index(), entry);
                     }
@@ -162,7 +162,7 @@ public record PlayerShopEditPayload(
                             }
                             // itemId=商品物, price=商品数量, quantity=出价数量, barterItemId=出价物
                             ShopEntry barter = new ShopEntry(payload.itemId(), ShopEntry.TradeType.SELL, 0, "barter", "",
-                                    false, payload.price() > 0 ? payload.price() : 1, payload.customName(),
+                                    false, payload.price() > 0 ? (int) Math.round(payload.price()) : 1, payload.customName(),
                                     payload.barterItemId(), payload.quantity() > 0 ? payload.quantity() : 1, null, null,
                                     false, payload.nbt(), payload.barterOfferStrict(), payload.barterOfferNbt(), payload.barterGoodsStrict());
                             PlayerShopConfig.addItem(uuid, barter);
@@ -171,7 +171,7 @@ public record PlayerShopEditPayload(
                     case "edit_barter_item" -> {
                         if (payload.barterItemId() != null) {
                             ShopEntry barter = new ShopEntry(payload.itemId(), ShopEntry.TradeType.SELL, 0, "barter", "",
-                                    false, payload.price() > 0 ? payload.price() : 1, payload.customName(),
+                                    false, payload.price() > 0 ? (int) Math.round(payload.price()) : 1, payload.customName(),
                                     payload.barterItemId(), payload.quantity() > 0 ? payload.quantity() : 1, null, null,
                                     false, payload.nbt(), payload.barterOfferStrict(), payload.barterOfferNbt(), payload.barterGoodsStrict());
                             PlayerShopConfig.updateItem(uuid, payload.index(), barter);

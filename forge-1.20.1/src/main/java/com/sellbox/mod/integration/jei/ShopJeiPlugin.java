@@ -91,7 +91,7 @@ public class ShopJeiPlugin implements IModPlugin {
     private static ShopTradeRecipe convertToRecipe(ShopEntry entry, String categoryName) {
         String entryType = entry.entryType();
         ItemStack entryStack = applyCustomName(entry.createStack(), entry.customName());
-        int price = entry.price();
+        double price = entry.price();
 
         if ("barter".equals(entryType) && entry.barterItemId() != null) {
             ItemStack offerStack = applyCustomName(entry.createBarterOfferStack(), "");
@@ -100,20 +100,20 @@ public class ShopJeiPlugin implements IModPlugin {
 
         if ("command".equals(entryType)) {
             String xpInfo = "\u2714 " + entryStack.getHoverName().getString();
-            return new ShopTradeRecipe(List.of(), List.of(entryStack), "\u8D2D\u4E70", xpInfo, categoryName, Math.max(1, price), true);
+            return new ShopTradeRecipe(List.of(), List.of(entryStack), "\u8D2D\u4E70", xpInfo, categoryName, Math.max(1.0D, price), true);
         }
 
         if ("xp".equals(entryType)) {
             String xpInfo = entry.extraData() + " \u7ECF\u9A8C";
-            return new ShopTradeRecipe(List.of(), List.of(entryStack), "\u8D2D\u4E70", xpInfo, categoryName, Math.max(1, price), true);
+            return new ShopTradeRecipe(List.of(), List.of(entryStack), "\u8D2D\u4E70", xpInfo, categoryName, Math.max(1.0D, price), true);
         }
 
         if (entry.tradeType() == ShopEntry.TradeType.BUY) {
-            return new ShopTradeRecipe(List.of(), List.of(entryStack), "\u8D2D\u4E70", null, categoryName, Math.max(1, price), false);
+            return new ShopTradeRecipe(List.of(), List.of(entryStack), "\u8D2D\u4E70", null, categoryName, Math.max(1.0D, price), false);
         }
 
         if (entry.tradeType() == ShopEntry.TradeType.SELL) {
-            return new ShopTradeRecipe(List.of(entryStack), List.of(), "\u51FA\u552E", null, categoryName, Math.max(1, price), false);
+            return new ShopTradeRecipe(List.of(entryStack), List.of(), "\u51FA\u552E", null, categoryName, Math.max(1.0D, price), false);
         }
 
         return null;

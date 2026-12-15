@@ -105,7 +105,9 @@ public class ModernTradeConfirmScreen extends Screen {
                         parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity, 0));
             } else {
                 ModNetwork.CHANNEL.sendToServer(new ModNetwork.TradePacket(
-                        parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity, entry.price() * quantity));
+                        parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity,
+                        com.sellbox.mod.util.MoneyFormat.fromCents(
+                                com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantity)));
             }
             this.minecraft.setScreen(parentScreen);
         } catch (NumberFormatException ignored) {}
@@ -140,7 +142,8 @@ public class ModernTradeConfirmScreen extends Screen {
         drawCenteredText(g, font, titleStr, cx, top + (int)(8 * scale), T.textTitle);
 
         if (!("barter".equals(entry.entryType()) && entry.barterItemId() != null)) {
-            drawText(g, font, "Price: @" + com.sellbox.mod.util.MoneyFormat.format(entry.price()), left + (int)(15 * scale), top + (int)(30 * scale), T.textPrice);
+            drawText(g, font, "Price: @" + com.sellbox.mod.util.MoneyFormat.format(entry.price()),
+                    left + (int)(15 * scale), top + (int)(30 * scale), T.textPrice);
         }
 
         ItemStack stack = entry.createStack();
@@ -153,8 +156,10 @@ public class ModernTradeConfirmScreen extends Screen {
         GuiDraw.inputBox(g, left + (int)(78 * scale), top + (int)(52 * scale),
                 GuiDraw.innerWidth((int)(64 * scale)), (int)(16 * scale), quantityBox.isFocused());
 
-        int total = entry.price() * quantityCache;
-        drawCenteredText(g, font, "Total: @" + com.sellbox.mod.util.MoneyFormat.format(total), cx, top + popupH - (int)(22 * scale), T.textTotal);
+        double total = com.sellbox.mod.util.MoneyFormat.fromCents(
+                com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantityCache);
+        drawCenteredText(g, font, "Total: @" + com.sellbox.mod.util.MoneyFormat.format(total),
+                cx, top + popupH - (int)(22 * scale), T.textTotal);
 
         super.render(g, mx, my, pt);
     }

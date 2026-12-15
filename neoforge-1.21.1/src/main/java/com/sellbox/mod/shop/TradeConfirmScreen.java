@@ -123,7 +123,9 @@ public class TradeConfirmScreen extends Screen {
                         parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity, 0, entry.nbt()));
             } else {
                 PacketDistributor.sendToServer(new TradePayload(
-                        parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity, entry.price() * quantity, entry.nbt()));
+                        parentScreen.currentCategory, entry.itemId(), entry.tradeType(), quantity,
+                        com.sellbox.mod.util.MoneyFormat.fromCents(
+                                com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantity), entry.nbt()));
             }
             this.minecraft.setScreen(parentScreen);
         } catch (NumberFormatException ignored) {}
@@ -220,7 +222,8 @@ public class TradeConfirmScreen extends Screen {
             String offerName = offerStack.isEmpty() ? "?" : offerStack.getHoverName().getString();
             totalStr = "总价: " + offerName + " x" + (offerQ * quantityCache);
         } else {
-            int total = entry.price() * quantityCache;
+            double total = com.sellbox.mod.util.MoneyFormat.fromCents(
+                    com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantityCache);
             totalStr = "总价: ¥" + com.sellbox.mod.util.MoneyFormat.format(total);
         }
         FontUtil.drawAutoFitCentered(g, font, totalStr, cx, top + popupH - (int)(22 * sf), popupW - 20, T.textTotal);

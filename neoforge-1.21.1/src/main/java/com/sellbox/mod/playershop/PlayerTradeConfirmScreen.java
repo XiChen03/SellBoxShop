@@ -105,7 +105,7 @@ public class PlayerTradeConfirmScreen extends Screen {
         try {
             int quantity = Integer.parseInt(quantityBox.getValue());
             if (quantity <= 0) return;
-            int pricePerUnit = ("barter".equals(entry.entryType()) && entry.barterItemId() != null) ? 0 : entry.price();
+            double pricePerUnit = ("barter".equals(entry.entryType()) && entry.barterItemId() != null) ? 0.0D : entry.price();
             PacketDistributor.sendToServer(new PlayerShopTradePayload(
                     shopOwnerUUID, entry.itemId(), quantity, pricePerUnit, marketPos));
             this.minecraft.setScreen(parentScreen);
@@ -149,7 +149,7 @@ public class PlayerTradeConfirmScreen extends Screen {
         FontUtil.drawAutoFitCentered(g, font, titleStr, cx, top + (int)(8 * sf), popupW - 10, T.textTitle);
 
         if (!isBarter) {
-            Component price = Component.translatable("gui.sellbox.trade_unit_price", String.valueOf(entry.price()));
+            Component price = Component.translatable("gui.sellbox.trade_unit_price", com.sellbox.mod.util.MoneyFormat.format(entry.price()));
             FontUtil.drawAutoFitText(g, font, price.getString(), left + (int)(15 * sf), top + (int)(38 * sf), popupW - (int)(20 * sf), T.textPrice);
         } else {
             int offerQ = Math.max(1, entry.barterItemQty());
@@ -198,8 +198,9 @@ public class PlayerTradeConfirmScreen extends Screen {
             String offerName = offerStack.isEmpty() ? "?" : offerStack.getHoverName().getString();
             totalStr = "总价: " + offerName + " x" + (offerQ * quantityCache);
         } else {
-            int total = entry.price() * quantityCache;
-            totalStr = "总价: ¥" + String.format("%,d", total);
+            double total = com.sellbox.mod.util.MoneyFormat.fromCents(
+                    com.sellbox.mod.util.MoneyFormat.toCents(entry.price()) * quantityCache);
+            totalStr = "总价: ¥" + com.sellbox.mod.util.MoneyFormat.format(total);
         }
         FontUtil.drawAutoFitCentered(g, font, totalStr, cx, top + popupH - (int)(22 * sf), popupW - 20, T.textTotal);
     }

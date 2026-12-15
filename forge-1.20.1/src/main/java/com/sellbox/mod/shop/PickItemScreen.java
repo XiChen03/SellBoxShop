@@ -58,6 +58,7 @@ public class PickItemScreen extends Screen {
 
         this.priceBox = new EditBox(this.font, left + 55, top + 175, 100, 16,
                 Component.literal("价格"));
+        this.priceBox.setFilter(s -> s.matches("\\d*(\\.\\d*)?"));
         this.priceBox.setValue("1");
         this.addRenderableWidget(this.priceBox);
 
@@ -76,10 +77,11 @@ public class PickItemScreen extends Screen {
 
     private void saveItem() {
         if (selectedItemId == null) return;
-        int price;
+        double price;
         try {
-            price = Integer.parseInt(priceBox.getValue().trim());
+            price = Double.parseDouble(priceBox.getValue().trim());
             if (price < 0) price = 0;
+            price = com.sellbox.mod.util.MoneyFormat.normalize(price);
         } catch (NumberFormatException e) {
             return;
         }

@@ -39,6 +39,7 @@ public class PricingScreen extends Screen {
     private List<ItemInfo> filteredItems = new ArrayList<>();
     private Set<String> selectedKeys = new HashSet<>();
     private ShopButton pickBtn;
+    private ShopButton rateBtn;
     private ItemInfo hoveredItemInfo;
     private boolean hoveredIsNbtArea;
 
@@ -61,8 +62,8 @@ public class PricingScreen extends Screen {
 
     private enum FilterMode { ALL, PRICED, UNPRICED, NBT }
 
-    private static record ItemInfo(Item item, ResourceLocation id, String key, Component name, int price, String nameLower, String pinyin, @org.jetbrains.annotations.Nullable net.minecraft.nbt.CompoundTag variantNbt, @org.jetbrains.annotations.Nullable String nbtSnbt) {
-        ItemInfo(Item item, ResourceLocation id, String key, Component name, int price, String nameLower, String pinyin) {
+    private static record ItemInfo(Item item, ResourceLocation id, String key, Component name, double price, String nameLower, String pinyin, @org.jetbrains.annotations.Nullable net.minecraft.nbt.CompoundTag variantNbt, @org.jetbrains.annotations.Nullable String nbtSnbt) {
+        ItemInfo(Item item, ResourceLocation id, String key, Component name, double price, String nameLower, String pinyin) {
             this(item, id, key, name, price, nameLower, pinyin, null, null);
         }
     }
@@ -103,8 +104,9 @@ public class PricingScreen extends Screen {
                 Component.translatable("gui.sellbox.pricing_sort_first_letter"),
                 btn -> { sortMode = ItemSortUtil.SortMode.FIRST_LETTER; applyFilter(); }));
 
-        addRenderableWidget(new ShopButton(cx + PANEL_WIDTH - 58, cy + 24, 50, sortBtnH,
-                Component.literal("倍率"), btn -> minecraft.setScreen(new RateScreen(this))));
+        rateBtn = new ShopButton(cx + PANEL_WIDTH - 58, cy + 24, 50, sortBtnH,
+                Component.literal("倍率"), btn -> minecraft.setScreen(new RateScreen(this)));
+        addRenderableWidget(rateBtn);
 
         // 背包选品定价按钮：仅在 NBT 定价分类显示（按当前 filterMode 初始化，返回本界面时保持正确显示）
         pickBtn = new ShopButton(sortBtnX + 80, cy + 24, 72, sortBtnH,
@@ -137,7 +139,7 @@ public class PricingScreen extends Screen {
         priceBox = new EditBox(font, GuiDraw.innerTextX(cx + LIST_LEFT), GuiDraw.innerTextY(bottomY, 16), GuiDraw.innerWidth(80), 14, Component.literal("0"));
         priceBox.setBordered(false);
         priceBox.setMaxLength(9);
-        priceBox.setFilter(s -> s.matches("-?\\d*"));
+        priceBox.setFilter(s -> s.matches("-?\\d*(\\.\\d*)?"));
         addRenderableWidget(priceBox);
 
         int btnX = cx + LIST_LEFT + 80 + gap;
@@ -251,7 +253,7 @@ public class PricingScreen extends Screen {
             ItemIcons.render(gui, render, cx + LIST_LEFT + 18, y + 2);
             FontUtil.drawAutoFitText(gui, font, info.name.getString(), cx + LIST_LEFT + 38, y + 4, LIST_WIDTH - 80, 0xDDDDDD);
 
-            String priceStr = info.price > 0 ? String.valueOf(info.price) : "-";
+            String priceStr = info.price > 0 ? com.sellbox.mod.util.MoneyFormat.format(info.price) : "-";
             int priceColor = info.price > 0 ? T.textTitle : T.textMuted;
             FontUtil.drawAutoFitText(gui, font, priceStr, cx + LIST_LEFT + LIST_WIDTH - font.width(priceStr) - 4, y + 4, 60, priceColor);
         }
@@ -391,6 +393,7 @@ public class PricingScreen extends Screen {
     private void applyFilter() {
         // 背包选品定价按钮仅 NBT 分类显示
         if (pickBtn != null) pickBtn.visible = filterMode == FilterMode.NBT;
+        if (rateBtn != null) rateBtn.visible = filterMode != FilterMode.NBT;
         List<ItemInfo> source = filterMode == FilterMode.NBT ? nbtItems : allItems;
         filteredItems = source.stream()
                 .filter(this::matchesFilter)
@@ -427,7 +430,7 @@ public class PricingScreen extends Screen {
             if (id == null || id.toString().equals("minecraft:air")) continue;
             Component name = item.getName(new ItemStack(item));
             String idStr = id.toString();
-            int price = ModNetwork.clientPrices.getOrDefault(idStr, 0);
+            double price = ModNetwork.clientPrices.getOrDefault(idStr, 0.0D);
             String nameStr = name.getString();
             allItems.add(new ItemInfo(item, id, idStr, name, price,
                     nameStr.toLowerCase(),
@@ -459,16 +462,17 @@ public class PricingScreen extends Screen {
     }
 
     private void applyPrices() {
-        int price;
+        double price;
         try {
-            price = Integer.parseInt(priceBox.getValue());
+            price = Double.parseDouble(priceBox.getValue());
         } catch (NumberFormatException e) {
             return;
         }
         if (selectedKeys.isEmpty()) return;
         if (price < 0) price = 0;
+        price = com.sellbox.mod.util.MoneyFormat.normalize(price);
 
-        Map<String, Integer> priceMap = new HashMap<>();
+        Map<String, Double> priceMap = new HashMap<>();
         for (String key : selectedKeys) {
             priceMap.put(key, price);
             ModNetwork.clientPrices.put(key, price);
@@ -483,10 +487,10 @@ public class PricingScreen extends Screen {
     private void deletePrices() {
         if (selectedKeys.isEmpty()) return;
 
-        Map<String, Integer> priceMap = new HashMap<>();
+        Map<String, Double> priceMap = new HashMap<>();
         for (String key : selectedKeys) {
-            priceMap.put(key, 0);
-            ModNetwork.clientPrices.put(key, 0);
+            priceMap.put(key, 0.0D);
+            ModNetwork.clientPrices.put(key, 0.0D);
         }
         if (!priceMap.isEmpty()) {
             if (this.minecraft == null) this.minecraft = Minecraft.getInstance();
@@ -507,17 +511,18 @@ public class PricingScreen extends Screen {
     /** 背包选品回调：选中的物品（带 NBT）按当前价格框数值设置 NBT 精确价格，无 NBT 则按 ID 定价 */
     private void onPickFromInventory(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return;
-        int price;
+        double price;
         try {
-            price = Integer.parseInt(priceBox != null ? priceBox.getValue() : "0");
+            price = Double.parseDouble(priceBox != null ? priceBox.getValue() : "0");
         } catch (NumberFormatException e) {
             price = 0;
         }
         if (price < 0) price = 0;
+        price = com.sellbox.mod.util.MoneyFormat.normalize(price);
         String idStr = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         String key = stack.getTag() != null ? idStr + "|" + stack.getTag().toString() : idStr;
         ModNetwork.clientPrices.put(key, price);
-        Map<String, Integer> m = new HashMap<>();
+        Map<String, Double> m = new HashMap<>();
         m.put(key, price);
         if (this.minecraft == null) this.minecraft = Minecraft.getInstance();
         ModNetwork.CHANNEL.sendToServer(new ModNetwork.SetPricesPacket(m));

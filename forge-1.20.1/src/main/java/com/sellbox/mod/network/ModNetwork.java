@@ -630,6 +630,13 @@ public class ModNetwork {
             /** 条目 key -> 已交易次数，仅限量条目才有；单人限量按接收者分别计算 */
             java.util.Map<String, Integer> usedCounts
     ) {
+        public ShopDataPacket {
+            // 网络线程延迟编码，构造时快照避免并发修改
+            entries = entries == null ? List.of() : List.copyOf(entries);
+            categories = categories == null ? List.of() : List.copyOf(categories);
+            usedCounts = usedCounts == null ? Map.of() : Map.copyOf(usedCounts);
+        }
+
         static void encode(ShopDataPacket msg, FriendlyByteBuf buf) {
             buf.writeUtf(msg.category);
             buf.writeVarInt(msg.entries.size());

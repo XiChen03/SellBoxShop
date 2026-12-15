@@ -64,7 +64,8 @@ public class BalanceOverlay {
         }
 
         if (mc.screen instanceof InventoryScreen
-                || mc.screen instanceof CreativeModeInventoryScreen) {
+                || mc.screen instanceof CreativeModeInventoryScreen
+                || mc.screen instanceof com.sellbox.mod.extras.client.ExtrasScreen) {
             return;
         }
 

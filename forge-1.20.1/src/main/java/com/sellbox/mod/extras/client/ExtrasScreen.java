@@ -122,6 +122,8 @@ public class ExtrasScreen extends Screen {
     long crateBatchRevealAt = 0L;
     /** 开箱/连开汇总显示时禁止页面 tooltip */
     boolean crateModal = false;
+    /** 开箱物品是否已通知服务端发放，防止动画结束/跳过/关闭重复领取 */
+    boolean crateClaimSent = false;
 
     // ── 转账页的「选好友」下拉 ──
     boolean friendPickerOpen = false;
@@ -494,6 +496,8 @@ public class ExtrasScreen extends Screen {
     /** 关掉面板后回到游戏，提醒依然在 HUD 右下角显示 */
     @Override
     public void onClose() {
+        if (crateModal) claimCrateReward();
+        crateClaimSent = false;
         // 关掉面板时丢弃未播完的开箱动画，避免下次打开又重播/卡在「开箱中」
         crateAnimStart = 0L;
         crateRevealAt = 0L;
@@ -505,6 +509,14 @@ public class ExtrasScreen extends Screen {
         // 响应包是一次性的，留在缓冲区里会导致重开界面时重播旧动画/旧报错
         com.sellbox.mod.network.ModNetwork.clearExtrasResponse();
         this.minecraft.setScreen(null);
+    }
+
+    /** 动画结束、点跳过或关闭界面时调用；只发送一次 */
+    void claimCrateReward() {
+        if (!crateClaimSent) {
+            crateClaimSent = true;
+            com.sellbox.mod.extras.client.ExtrasActions.crateClaim();
+        }
     }
 
     private void renderPanelBackground(GuiGraphics g) {
@@ -738,9 +750,9 @@ public class ExtrasScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
-    /** 下拉列表最多同时显示 8 行 */
+    /** 下拉列表最多同时显示 5 行 */
     private static int clampPickerScroll(int current, int dir, int size) {
-        int max = Math.max(0, size - 8);
+        int max = Math.max(0, size - 5);
         return Math.max(0, Math.min(current - dir, max));
     }
 

@@ -173,7 +173,7 @@ public final class ChatImagePreview {
     @SubscribeEvent
     public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
         event.getDispatcher().register(
-                net.minecraft.commands.Commands.literal("sellboximg")
+                net.minecraft.commands.Commands.literal("sellbox").then(net.minecraft.commands.Commands.literal("img")
                         .then(net.minecraft.commands.Commands.literal("on").executes(ctx -> {
                             setEnabled(true);
                             ctx.getSource().sendSuccess(() -> Component.literal("聊天图片预览已开启"), false);
@@ -195,7 +195,7 @@ public final class ChatImagePreview {
                                 .executes(ctx -> {
                                     select(com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "url"));
                                     return 1;
-                                })));
+                                }))));
     }
 
     public static void select(String url) {
@@ -432,6 +432,22 @@ public final class ChatImagePreview {
         Entry entry = BY_URL.get(url);
         if (entry == null || entry.texture == null) return null;
         return new ImageData(entry.texture, entry.imageW, entry.imageH);
+    }
+
+    /** 供 BIO 等界面预览图片：只加载到纹理缓存，不加入聊天浮层 */
+    public static ImageData ensureImage(String url) {
+        loadConfig();
+        if (url == null || url.isEmpty()) return null;
+        Entry entry = BY_URL.get(url);
+        if (entry == null) {
+            entry = new Entry(url, "", "");
+            BY_URL.put(url, entry);
+        }
+        if (entry.texture == null && !entry.loading) {
+            entry.failed = false;
+            load(entry);
+        }
+        return imageData(url);
     }
 
     private static void cleanupExpired() {

@@ -55,17 +55,31 @@ public class ExtrasAttachPickerScreen extends Screen {
         var p = Minecraft.getInstance().player;
         if (p == null) return;
         int gridX = cx - COLS * SLOT / 2, gridY = top + 26;
+        ItemStack hoveredStack = ItemStack.EMPTY;
         for (int i = 0; i < COLS * ROWS; i++) {
             int x = gridX + (i % COLS) * SLOT, y = gridY + (i / COLS) * SLOT;
             boolean sel = selected.contains(i);
             g.fill(x, y, x + SLOT - 1, y + SLOT - 1, sel ? 0x8040A0FF : T.cellBg);
             if (sel) g.renderOutline(x, y, SLOT - 1, SLOT - 1, 0xFF66CCFF);
             ItemStack st = p.getInventory().items.get(i);
-            if (!st.isEmpty()) ItemIcons.render(g, st, x + 2, y + 2);
+            if (!st.isEmpty()) {
+                ItemIcons.render(g, st, x + 2, y + 2);
+                if (st.getCount() > 1) {
+                    String count = String.valueOf(st.getCount());
+                    g.pose().pushPose();
+                    g.pose().translate((double) x + SLOT - 2, (double) y + SLOT - 2, 300.0D);
+                    g.pose().scale(0.6F, 0.6F, 1.0F);
+                    g.drawString(font, count, -font.width(count), -font.lineHeight,
+                            0xFFFFFFFF, true);
+                    g.pose().popPose();
+                }
+                if (mx >= x && mx < x + SLOT && my >= y && my < y + SLOT) hoveredStack = st;
+            }
         }
         g.drawString(font, "已选: " + selected.size(), cx - font.width("已选: " + selected.size()) / 2,
                 top + 116, T.textMuted, GuiDraw.shadow());
         super.render(g, mx, my, pt);
+        if (!hoveredStack.isEmpty()) g.renderTooltip(font, hoveredStack, mx, my);
     }
 
     @Override

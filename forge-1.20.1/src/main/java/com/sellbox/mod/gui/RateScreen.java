@@ -94,7 +94,7 @@ public class RateScreen extends Screen {
         double change = MarketRateConfig.changePercent();
         g.drawString(font, "当前倍率: " + String.format("%.2f", MarketRateConfig.multiplier()),
                 x, top + 42, T.textPrimary, true);
-        g.drawString(font, "本周波动: " + String.format("%+.2f%%", change),
+        g.drawString(font, "当前波动: " + String.format("%+.2f%%", change),
                 x, top + 58, change >= 0 ? 0xFF55FF55 : 0xFFFF5555, true);
 
         int row1 = top + 76;

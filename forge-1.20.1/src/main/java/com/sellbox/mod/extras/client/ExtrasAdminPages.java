@@ -167,7 +167,7 @@ final class ExtrasAdminPages {
                 ExtrasNoticeQueue.pushPlain(ExtrasUi.tr("extras.msg.admin_bad_value"), "error");
                 return;
             }
-            Integer parsedUses = ExtrasUi.parseIntOrNull(host.adminCodeUsesBox);
+            Integer parsedUses = ExtrasUi.parseIntOrNullSigned(host.adminCodeUsesBox);
             if (host.adminCodeUsesBox != null && !host.adminCodeUsesBox.getValue().trim().isEmpty()
                     && (parsedUses == null || parsedUses < -1 || parsedUses == 0)) {
                 ExtrasNoticeQueue.pushPlain(ExtrasUi.tr("extras.msg.admin_bad_value"), "error");
@@ -313,13 +313,13 @@ final class ExtrasAdminPages {
         host.addHit(0, 0, host.DESIGN_W, host.DESIGN_H, () -> host.adminTargetPickerOpen = false);
 
         var onlines = ExtrasClientState.onlinePlayers;
-        int pw = 110, rowH = 12, maxRows = 8;
+        int pw = 110, rowH = 12, maxRows = 5;
         int px = fbX, py = fbY + fbH + 2;
         host.adminTargetPickerScroll = Math.max(0, Math.min(host.adminTargetPickerScroll, Math.max(0, onlines.size() - maxRows)));
         int rows = Math.max(1, Math.min(maxRows, onlines.size()));
         int ph = rows * rowH + 2;
 
-        int bg = host.T.popupBg != 0 ? host.T.popupBg : host.T.mainPanelBg;
+        int bg = 0xFF20242E;
         GuiDraw.fillRounded(g, px, py, pw, ph, bg);
         int border = host.T.popupBorder != 0 ? host.T.popupBorder : host.T.separatorLine;
         if (border != 0) GuiDraw.borderRounded(g, px, py, pw, ph, border);
@@ -341,6 +341,7 @@ final class ExtrasAdminPages {
             });
             yy += rowH;
         }
+        GuiDraw.scrollbar(g, px + pw - 4, py + 1, ph - 2, host.adminTargetPickerScroll, Math.max(0, onlines.size() - maxRows));
     }
 
     // ════════════════════════════════════════════

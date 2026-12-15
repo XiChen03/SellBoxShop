@@ -104,7 +104,7 @@ public final class MarketRateConfig {
             if (notify) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                     p.sendSystemMessage(Component.literal(
-                            "本周收购价波动: " + String.format("%+.2f%%", change)));
+                            "当前收购价波动: " + String.format("%+.2f%%", change)));
                 }
             }
         }

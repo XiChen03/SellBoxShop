@@ -333,6 +333,18 @@ public final class ExtrasActions {
         send(o);
     }
 
+    /** 动画结束/跳过/关闭后通知服务端发放已抽中的开箱物品 */
+    public static void bioSet(String bio) {
+        JsonObject o = base("bio_set");
+        o.addProperty("bio", bio == null ? "" : bio);
+        send(o);
+    }
+
+    public static void crateClaim() {
+        JsonObject o = base("crate_claim");
+        send(o);
+    }
+
     // ════════════════════════════════════════════
     //  管理员：签到规则 / 开箱配置
     // ════════════════════════════════════════════

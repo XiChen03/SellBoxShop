@@ -133,6 +133,18 @@ public final class ExtrasUi {
         }
     }
 
+    /** 输入框 -> 可带负号的 int；用于兑换码 -1 无限次数 */
+    public static Integer parseIntOrNullSigned(EditBox box) {
+        if (box == null) return null;
+        String v = box.getValue().trim();
+        if (v.isEmpty()) return null;
+        try {
+            return Integer.parseInt(v);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 输入框 → 非负 int（解析失败当 0） */
     public static int parseInt(EditBox box) {
         if (box == null) return 0;

@@ -17,6 +17,13 @@ public record ShopDataPayload(
         /** 条目 key -> 已交易次数，仅限量条目才有；单人限量按接收者分别计算 */
         Map<String, Integer> usedCounts
 ) implements CustomPacketPayload {
+    public ShopDataPayload {
+        // 发送包可能在网络线程延迟编码；构造时快照，避免列表被后续多选添加操作并发修改
+        entries = entries == null ? List.of() : List.copyOf(entries);
+        categories = categories == null ? List.of() : List.copyOf(categories);
+        usedCounts = usedCounts == null ? Map.of() : Map.copyOf(usedCounts);
+    }
+
     public static final Type<ShopDataPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(SellBoxMod.MODID, "shop_data"));
 
     /** null 安全：任何 String 字段透传前都过一遍，避免 EncoderException 把玩家踢下线 */

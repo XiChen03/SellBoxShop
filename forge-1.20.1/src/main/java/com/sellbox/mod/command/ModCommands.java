@@ -34,6 +34,9 @@ public class ModCommands {
         {"getselltime", "查看当前自动售货机出货时间", "2", ""},
         {"leaderboard <page>", "查看经济排行榜", "2", ""},
         {"money", "查看自己余额（占位符 %sellboxmoney%）", "0", ""},
+        {"rate", "查询当前收购价倍率与当前波动", "0", ""},
+        {"eco pay <id> <amount>", "向指定在线玩家转账（支持小数）", "0", ""},
+        {"eco del <id> <amount>", "扣除指定在线玩家余额（支持小数）", "2", ""},
         {"sell", "直接按收购价出售手中物品", "0", ""},
         {"adminshop open", "打开管理员商店GUI", "0", "shop"},
         {"shoplist [page]", "查看玩家商店排行榜", "0", ""},
@@ -58,6 +61,8 @@ public class ModCommands {
         {"blacklist remove <item>", "从黑名单移除物品", "2", ""},
         {"blacklist list", "查看黑名单列表", "2", ""},
         {"playershop edit", "切换玩家商店编辑模式", "2", ""},
+        {"img on/off/toggle", "开关聊天图片预览（客户端）", "0", ""},
+        {"img <url>", "在聊天中打开图片链接预览（客户端）", "0", ""},
         {"theme [name]", "查看/切换GUI主题", "0", ""},
         {"vault [true/false]", "查看/切换 Vault 经济（仅混合端）", "2", ""},
         {"dustbin [index]", "打开扫地女仆垃圾箱（从1开始）", "0", ""},
@@ -217,6 +222,16 @@ public class ModCommands {
             boolean playerEdit = globalEditMode && player.hasPermissions(2);
             ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
                     new ModNetwork.SyncShopConfigPacket(sdm, override, playerEdit, vss, SellBoxConfig.isExtrasEnabled()));
+        }
+    }
+
+    private static ServerPlayer findOnlineById(CommandSourceStack source, String id) {
+        ServerPlayer byName = source.getServer().getPlayerList().getPlayerByName(id);
+        if (byName != null) return byName;
+        try {
+            return source.getServer().getPlayerList().getPlayer(java.util.UUID.fromString(id));
+        } catch (Exception ignored) {
+            return null;
         }
     }
 
@@ -747,8 +762,7 @@ public class ModCommands {
                         }))
 
                 .then(Commands.literal("eco")
-                        .requires(source -> source.hasPermission(2))
-                        .then(Commands.literal("give")
+                        .then(Commands.literal("give").requires(source -> source.hasPermission(2))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .then(Commands.argument("amount", IntegerArgumentType.integer(0))
                                                 .executes(ctx -> {
@@ -759,7 +773,7 @@ public class ModCommands {
                                                     ctx.getSource().sendSuccess(() -> Component.literal("已给予 " + target.getName().getString() + " " + SellBoxEconomy.formatMoneyStatic(amount)), true);
                                                     return 1;
                                                 }))))
-                        .then(Commands.literal("set")
+                        .then(Commands.literal("set").requires(source -> source.hasPermission(2))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .then(Commands.argument("amount", IntegerArgumentType.integer(0))
                                                 .executes(ctx -> {
@@ -769,8 +783,53 @@ public class ModCommands {
                                                     ModNetwork.sendBalanceToPlayer(target);
                                                     ctx.getSource().sendSuccess(() -> Component.literal("已设置 " + target.getName().getString() + " 余额为 " + SellBoxEconomy.formatMoneyStatic(amount)), true);
                                                     return 1;
-                                                })))))
+                                                }))))
 
+                    .then(Commands.literal("pay")
+                            .then(Commands.argument("id", StringArgumentType.word())
+                                    .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.0))
+                                            .executes(ctx -> {
+                                                ServerPlayer from = ctx.getSource().getPlayerOrException();
+                                                ServerPlayer target = findOnlineById(ctx.getSource(), StringArgumentType.getString(ctx, "id"));
+                                                double amount = DoubleArgumentType.getDouble(ctx, "amount");
+                                                if (target == null) { ctx.getSource().sendFailure(Component.literal("找不到玩家")); return 0; }
+                                                if (target == from) { ctx.getSource().sendFailure(Component.literal("不能给自己转账")); return 0; }
+                                                if (amount <= 0.0D) { ctx.getSource().sendFailure(Component.literal("金额必须大于 0")); return 0; }
+                                                if (!SellBoxEconomy.tryDeductBalanceExact(from, amount)) { ctx.getSource().sendFailure(Component.literal("余额不足")); return 0; }
+                                                SellBoxEconomy.addBalanceExact(target, amount);
+                                                ModNetwork.sendBalanceToPlayer(from);
+                                                ModNetwork.sendBalanceToPlayer(target);
+                                                ctx.getSource().sendSuccess(() -> Component.literal("已转账 " + com.sellbox.mod.util.MoneyFormat.format(amount)
+                                                        + " 给 " + target.getName().getString()), true);
+                                                return 1;
+                                            }))))
+                    .then(Commands.literal("del")
+                            .requires(source -> source.hasPermission(2))
+                            .then(Commands.argument("id", StringArgumentType.word())
+                                    .then(Commands.argument("amount", DoubleArgumentType.doubleArg(0.0))
+                                            .executes(ctx -> {
+                                                ServerPlayer target = findOnlineById(ctx.getSource(), StringArgumentType.getString(ctx, "id"));
+                                                double amount = DoubleArgumentType.getDouble(ctx, "amount");
+                                                if (target == null) { ctx.getSource().sendFailure(Component.literal("找不到玩家")); return 0; }
+                                                if (amount <= 0.0D) { ctx.getSource().sendFailure(Component.literal("金额必须大于 0")); return 0; }
+                                                if (!SellBoxEconomy.tryDeductBalanceExact(target, amount)) { ctx.getSource().sendFailure(Component.literal("目标余额不足")); return 0; }
+                                                ModNetwork.sendBalanceToPlayer(target);
+                                                ctx.getSource().sendSuccess(() -> Component.literal("已扣除 " + target.getName().getString()
+                                                        + " " + com.sellbox.mod.util.MoneyFormat.format(amount)), true);
+                                                return 1;
+                                            }))))
+                        )
+
+
+                .then(Commands.literal("rate")
+                        .executes(ctx -> {
+                            double mult = com.sellbox.mod.shop.MarketRateConfig.multiplier();
+                            double change = com.sellbox.mod.shop.MarketRateConfig.changePercent();
+                            ctx.getSource().sendSuccess(() -> Component.literal(
+                                    "当前倍率: " + String.format("%.2f", mult)
+                                            + "  当前波动: " + String.format("%+.2f%%", change)), false);
+                            return 1;
+                        }))
                 .then(Commands.literal("SDMShop")
                         .requires(source -> source.hasPermission(2))
                         .executes(ctx -> {

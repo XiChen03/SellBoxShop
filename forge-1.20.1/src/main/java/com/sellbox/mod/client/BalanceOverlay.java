@@ -55,7 +55,8 @@ public class BalanceOverlay {
             animating = false;
         }
         if (mc.screen instanceof InventoryScreen
-                || mc.screen instanceof CreativeModeInventoryScreen) return;
+                || mc.screen instanceof CreativeModeInventoryScreen
+                || mc.screen instanceof com.sellbox.mod.extras.client.ExtrasScreen) return;
 
         GuiGraphics gui = event.getGuiGraphics();
         int iconSize = 16;

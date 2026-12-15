@@ -54,6 +54,8 @@ public final class ExtrasClientState {
 
     // ── 好友 ──
     public static final List<FriendView> friends = new ArrayList<>();
+    public static String myBio = "";
+    public static final java.util.Map<String, String> onlineBios = new java.util.HashMap<>();
     public static final List<FriendView> friendRequests = new ArrayList<>();
 
     /** 最近一次响应（用于错误提示） */
@@ -196,14 +198,20 @@ public final class ExtrasClientState {
                     v.uuid = f.has("uuid") ? f.get("uuid").getAsString() : "";
                     v.name = f.has("name") ? f.get("name").getAsString() : "";
                     v.online = f.has("online") && f.get("online").getAsBoolean();
+                    v.bio = f.has("bio") ? f.get("bio").getAsString() : "";
                     friends.add(v);
                 }
             }
             admin = o.has("admin") && o.get("admin").getAsBoolean();
 
+            myBio = o.has("bio") ? o.get("bio").getAsString() : "";
             onlinePlayers.clear();
+            onlineBios.clear();
             if (o.has("online")) {
                 for (var e : o.getAsJsonArray("online")) onlinePlayers.add(e.getAsString());
+            }
+            if (o.has("onlineBios")) {
+                for (var e : o.getAsJsonObject("onlineBios").entrySet()) onlineBios.put(e.getKey(), e.getValue().getAsString());
             }
 
             if (o.has("signinCfg")) {
@@ -617,6 +625,7 @@ public final class ExtrasClientState {
         public String uuid = "";
         public String name = "";
         public boolean online = false;
+        public String bio = "";
     }
 
     public static final class DayReward {

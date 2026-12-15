@@ -36,6 +36,8 @@ public final class ExtrasData {
     public final Set<UUID> friendRequests = new LinkedHashSet<>();
     /** 是否已经发过新玩家欢迎邮件（只发一次） */
     public boolean welcomeSent = false;
+    /** 个人介绍，允许图片链接，最多 10000 字符 */
+    public String bio = "";
     /**
      * 保底计数：箱体 id → 累计多少次没开出「保底品质及以上」。
      * <p>
@@ -209,6 +211,7 @@ public final class ExtrasData {
         JsonObject o = new JsonObject();
         o.addProperty("bestStreak", bestStreak);
         o.addProperty("streak", streak);
+        o.addProperty("bio", bio == null ? "" : bio);
         o.addProperty("lastSignDay", lastSignDay);
         o.addProperty("welcomeSent", welcomeSent);
 
@@ -247,6 +250,7 @@ public final class ExtrasData {
         ExtrasData d = new ExtrasData();
         if (o == null) return d;
         d.bestStreak = getInt(o, "bestStreak");
+        d.bio = o.has("bio") ? o.get("bio").getAsString() : "";
         d.streak = getInt(o, "streak");
         d.lastSignDay = getLong(o, "lastSignDay");
         d.welcomeSent = o.has("welcomeSent") && o.get("welcomeSent").getAsBoolean();

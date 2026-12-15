@@ -79,6 +79,7 @@ public final class ExtrasServer {
                 case "friend_add"     -> handleFriendAdd(player, req, resp);
                 case "friend_accept"  -> handleFriendAccept(player, req, resp);
                 case "friend_remove"  -> handleFriendRemove(player, req, resp);
+                case "bio_set"        -> handleBioSet(player, req, resp);
                 case "admin_rate_set"    -> handleAdminRateSet(player, req, resp);
                 case "admin_rate_hold"   -> handleAdminRateHold(player, req, resp);
                 case "admin_rate_remove" -> handleAdminRateRemove(player, req, resp);
@@ -90,6 +91,7 @@ public final class ExtrasServer {
                 case "admin_welcome_add"    -> handleAdminWelcomeAdd(player, req, resp);
                 case "admin_welcome_clear"  -> handleAdminWelcomeClear(player, resp);
                 case "crate_open"           -> handleCrateOpen(player, req, resp);
+                case "crate_claim"          -> handleCrateClaim(player, resp);
                 case "admin_signin_set"     -> handleAdminSigninSet(player, req, resp);
                 case "admin_signin_mode"    -> handleAdminSigninMode(player, req, resp);
                 case "admin_signin_mile"    -> handleAdminSigninMile(player, req, resp);
@@ -615,6 +617,16 @@ public final class ExtrasServer {
     //  好友
     // ════════════════════════════════════════════
 
+    private static void handleBioSet(ServerPlayer player, JsonObject req, JsonObject resp) {
+        String bio = req.has("bio") ? req.get("bio").getAsString() : "";
+        if (bio.length() > 10000) { fail(resp, "extras.msg.admin_bad_value"); return; }
+        ExtrasData data = ExtrasManager.get(player.getUUID());
+        data.bio = bio;
+        ExtrasManager.markDirty();
+        for (ServerPlayer p : player.server.getPlayerList().getPlayers()) sendState(p);
+        ok(resp, "extras.msg.bio_saved");
+    }
+
     private static void handleFriendAdd(ServerPlayer player, JsonObject req, JsonObject resp) {
         String name = req.has("name") ? req.get("name").getAsString().trim() : "";
         if (name.isEmpty()) { fail(resp, "extras.msg.friend_no_name"); return; }
@@ -1061,6 +1073,8 @@ public final class ExtrasServer {
 
     /** 玩家上次开箱时间（防脚本连点） */
     private static final Map<UUID, Long> lastCrateOpen = new ConcurrentHashMap<>();
+    /** 已抽中、等待客户端动画结束/跳过/关闭时发放的开箱物品 */
+    private static final Map<UUID, List<ItemStack>> pendingCrateRewards = new ConcurrentHashMap<>();
     /** 开箱用的随机源（复用，避免每次 new） */
     private static final java.util.Random CRATE_RND = new java.util.Random();
 
@@ -1117,7 +1131,7 @@ public final class ExtrasServer {
             drops.add(picked.stack.copy());
         }
         ExtrasManager.markDirty();
-        claimRewards(player, 0, drops);
+        pendingCrateRewards.put(player.getUUID(), new ArrayList<>(drops));
 
         resp.addProperty("crate", crate.id);
         resp.addProperty("count", count);
@@ -1211,6 +1225,14 @@ public final class ExtrasServer {
     }
 
     /** 按权重从给定池子里抽一件（自动跳过空物品，防止损坏配置抽到 null/空栈） */
+    private static void handleCrateClaim(ServerPlayer player, JsonObject resp) {
+        List<ItemStack> rewards = pendingCrateRewards.remove(player.getUUID());
+        if (rewards != null && !rewards.isEmpty()) {
+            claimRewards(player, 0, rewards);
+        }
+        resp.addProperty("balance", SellBoxEconomy.getBalance(player));
+    }
+
     private static ExtrasConfigFile.CrateItem weightedPick(List<ExtrasConfigFile.CrateItem> pool,
                                                            ExtrasConfigFile.CrateSet crate) {
         List<ExtrasConfigFile.CrateItem> candidates = new ArrayList<>();
@@ -1384,6 +1406,7 @@ public final class ExtrasServer {
             ExtrasData data = ExtrasManager.get(player.getUUID());
             JsonObject o = new JsonObject();
             o.addProperty("balance", SellBoxEconomy.getBalance(player));
+            o.addProperty("bio", data.bio == null ? "" : data.bio);
 
             JsonObject sign = new JsonObject();
             int liveStreak = data.effectiveStreak();
@@ -1482,6 +1505,8 @@ public final class ExtrasServer {
                 fo.addProperty("uuid", e.getKey().toString());
                 fo.addProperty("name", e.getValue());
                 fo.addProperty("online", player.server.getPlayerList().getPlayer(e.getKey()) != null);
+                ExtrasData fd = ExtrasManager.find(e.getKey());
+                fo.addProperty("bio", fd == null || fd.bio == null ? "" : fd.bio);
                 friends.add(fo);
             }
             o.add("friends", friends);
@@ -1494,6 +1519,15 @@ public final class ExtrasServer {
                 reqs.add(ro);
             }
             o.add("requests", reqs);
+            JsonArray allOnline = new JsonArray();
+            JsonObject allOnlineBios = new JsonObject();
+            for (ServerPlayer p : player.server.getPlayerList().getPlayers()) {
+                allOnline.add(p.getName().getString());
+                ExtrasData od = ExtrasManager.find(p.getUUID());
+                allOnlineBios.addProperty(p.getName().getString(), od == null || od.bio == null ? "" : od.bio);
+            }
+            o.add("online", allOnline);
+            o.add("onlineBios", allOnlineBios);
 
             // 管理模式：额外下发兑换码列表（管理模式由 OP 指令开启，与权限等级无关）
             boolean admin = adminMode.contains(player.getUUID());
@@ -1520,6 +1554,12 @@ public final class ExtrasServer {
                     onlines.add(p.getName().getString());
                 }
                 o.add("online", onlines);
+                JsonObject onlineBios = new JsonObject();
+                for (ServerPlayer p : player.server.getPlayerList().getPlayers()) {
+                    ExtrasData od = ExtrasManager.find(p.getUUID());
+                    onlineBios.addProperty(p.getName().getString(), od == null || od.bio == null ? "" : od.bio);
+                }
+                o.add("onlineBios", onlineBios);
             }
 
             // 签到规则（所有人都要，签到页要显示奖励数字）

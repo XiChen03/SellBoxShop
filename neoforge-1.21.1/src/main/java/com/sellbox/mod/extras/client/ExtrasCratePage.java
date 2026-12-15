@@ -222,6 +222,7 @@ final class ExtrasCratePage {
             host.crateBatchRevealAt = now;
         } else if (host.crateBatchRevealAt <= 0L && now >= animEnd) {
             host.crateBatchRevealAt = now;
+            host.claimCrateReward();
         }
         boolean showResult = host.crateBatchRevealAt > 0L;
         if (showResult && now - host.crateBatchRevealAt >= 10_000L) {
@@ -247,7 +248,7 @@ final class ExtrasCratePage {
                     host.T.textHint, GuiDraw.shadow());
         } else {
             host.button(g, r - 68, t + 6, 58, 14, ExtrasUi.tr("extras.crate.skip"), false, mx, my,
-                    () -> host.crateBatchSkipped = true);
+                    () -> { host.crateBatchSkipped = true; host.claimCrateReward(); });
         }
 
         host.addHit(l, t, r - l, b - t, () -> {});
@@ -335,6 +336,7 @@ final class ExtrasCratePage {
         host.crateRevealAt = 0L;
         host.crateBatchSkipped = false;
         host.crateBatchRevealAt = 0L;
+        host.crateClaimSent = false;
         host.crateAnimStart = System.currentTimeMillis();
         ExtrasActions.crateOpen(crateId, count);
     }
@@ -382,7 +384,10 @@ final class ExtrasCratePage {
         float prog = Math.min(1f, elapsed / (float) dur);
         // 结果卡片出现后固定显示 10 秒；期间仍然可以手动确认
         if (prog >= 1f) {
-            if (host.crateRevealAt <= 0L) host.crateRevealAt = now;
+            if (host.crateRevealAt <= 0L) {
+                host.crateRevealAt = now;
+                host.claimCrateReward();
+            }
             if (now - host.crateRevealAt >= 10_000L) {
                 host.crateAnimStart = 0L;
                 host.crateRevealAt = 0L;

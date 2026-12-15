@@ -12,6 +12,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 /** 垃圾箱界面两侧的上一页/下一页按钮。 */
 public final class SweeperDustbinButtons {
     private static double pendingMouseX = -1, pendingMouseY = -1;
+    private static int restoreFrames = 0;
 
     private SweeperDustbinButtons() {
     }
@@ -27,14 +28,25 @@ public final class SweeperDustbinButtons {
     private static void restoreMouse() {
         if (pendingMouseX >= 0 && pendingMouseY >= 0) {
             GLFW.glfwSetCursorPos(Minecraft.getInstance().getWindow().getWindow(), pendingMouseX, pendingMouseY);
-            pendingMouseX = -1;
-            pendingMouseY = -1;
         }
     }
 
     @SubscribeEvent
     public static void onOpening(ScreenEvent.Opening event) {
         restoreMouse();
+        restoreFrames = 5;
+    }
+
+    @SubscribeEvent
+    public static void onRenderPre(ScreenEvent.Render.Pre event) {
+        if (restoreFrames > 0) {
+            restoreMouse();
+            restoreFrames--;
+            if (restoreFrames == 0) {
+                pendingMouseX = -1;
+                pendingMouseY = -1;
+            }
+        }
     }
 
     @SubscribeEvent

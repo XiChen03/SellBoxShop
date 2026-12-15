@@ -1,5 +1,14 @@
 # GitHub 发布
 
+## 1.6.4
+
+- 发行说明：publish/github/1.6.4.md
+- Tag：1.6.4
+- 附件：
+  - publish/artifacts/1.6.4/SellBoxShop-1.6.4-Forge-1.20.1.jar
+  - publish/artifacts/1.6.4/SellBoxShop-1.6.4-NeoForge-1.21.1.jar
+- Release：https://github.com/XiChen03/SellBoxShop/releases/tag/v1.6.4
+
 ## 1.6.3
 
 - 发行说明：publish/github/1.6.3.md

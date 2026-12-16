@@ -300,6 +300,8 @@ public class SellBoxEvents {
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
+        com.sellbox.mod.extras.ExtrasServer.recordKnownPlayer(player);
+        com.sellbox.mod.extras.ExtrasServer.notifyPendingFriendRequests(player);
         // 延迟恢复 Curios 中的钞票（等待 Curios 处理完 invalidStacks 后再恢复）
         pendingCuriosRestore.add(player.getUUID());
 

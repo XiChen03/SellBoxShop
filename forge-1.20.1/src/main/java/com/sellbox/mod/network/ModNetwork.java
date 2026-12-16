@@ -99,7 +99,10 @@ public class ModNetwork {
         }
 
         static void handle(ExtrasStatePacket msg, Supplier<NetworkEvent.Context> ctx) {
-            ctx.get().enqueueWork(() -> clientExtrasState = msg.json);
+            ctx.get().enqueueWork(() -> {
+                clientExtrasState = msg.json;
+                com.sellbox.mod.extras.client.ExtrasClientState.apply(clientExtrasState);
+            });
             ctx.get().setPacketHandled(true);
         }
     }

@@ -158,7 +158,10 @@ public class ModPayloads {
                 }));
         registrar.playToClient(com.sellbox.mod.extras.net.ExtrasStatePayload.TYPE,
                 com.sellbox.mod.extras.net.ExtrasStatePayload.CODEC,
-                (payload, context) -> context.enqueueWork(() -> clientExtrasState = payload.json()));
+                (payload, context) -> context.enqueueWork(() -> {
+                    clientExtrasState = payload.json();
+                    com.sellbox.mod.extras.client.ExtrasClientState.apply(clientExtrasState);
+                }));
         registrar.playToClient(com.sellbox.mod.extras.net.ExtrasResponsePayload.TYPE,
                 com.sellbox.mod.extras.net.ExtrasResponsePayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> clientExtrasResponse = payload.json()));

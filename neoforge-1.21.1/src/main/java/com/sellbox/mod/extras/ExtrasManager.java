@@ -68,6 +68,15 @@ public final class ExtrasManager {
         return uuid == null ? null : PLAYERS.get(uuid);
     }
 
+    /** 按记录过的玩家名找 UUID（离线好友申请用） */
+    public static UUID findUuidByKnownName(String name) {
+        if (name == null || name.isEmpty()) return null;
+        for (Map.Entry<UUID, ExtrasData> e : PLAYERS.entrySet()) {
+            if (name.equalsIgnoreCase(e.getValue().playerName)) return e.getKey();
+        }
+        return null;
+    }
+
     /** 删除箱体时清掉所有玩家的保底进度，避免同名新箱子继承旧计数 */
     public static void clearCratePity(String crateId) {
         if (crateId == null || crateId.isEmpty()) return;

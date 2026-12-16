@@ -30,6 +30,7 @@ public class SellBoxModClient {
     public static KeyMapping shopKey;
     public static KeyMapping themeKey;
     public static KeyMapping extrasKey;
+    public static KeyMapping bioKey;
 
     public SellBoxModClient(IEventBus modEventBus) {
         modEventBus.addListener(this::onClientSetup);
@@ -39,6 +40,7 @@ public class SellBoxModClient {
         MinecraftForge.EVENT_BUS.addListener(SellBoxModClient::onRenderNotices);
         MinecraftForge.EVENT_BUS.addListener(SellBoxModClient::onThemeKey);
         MinecraftForge.EVENT_BUS.addListener(SellBoxModClient::onExtrasKey);
+        MinecraftForge.EVENT_BUS.addListener(SellBoxModClient::onBioKey);
         MinecraftForge.EVENT_BUS.addListener(SellBoxModClient::onLoggingOut);
         MinecraftForge.EVENT_BUS.register(com.sellbox.mod.extras.client.SweeperDustbinButtons.class);
         com.sellbox.mod.integration.JEIIntegration.init();
@@ -52,6 +54,8 @@ public class SellBoxModClient {
         event.register(themeKey);
         extrasKey = new KeyMapping("key.sellbox.extras", 79, "key.categories.sellbox"); // O
         event.register(extrasKey);
+        bioKey = new KeyMapping("key.sellbox.bio", 70, "key.categories.sellbox"); // F
+        event.register(bioKey);
     }
 
     /**
@@ -104,6 +108,30 @@ public class SellBoxModClient {
             com.sellbox.mod.extras.client.ExtrasActions.open();
             mc.setScreen(new com.sellbox.mod.extras.client.ExtrasScreen());
         }
+    }
+
+    /** F 键查看准星指向玩家的 BIO（可在按键设置里修改） */
+    private static void onBioKey(net.minecraftforge.client.event.InputEvent.Key event) {
+        if (bioKey == null || !bioKey.consumeClick()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) return;
+        net.minecraft.world.phys.Vec3 start = mc.player.getEyePosition();
+        net.minecraft.world.phys.Vec3 end = start.add(mc.player.getViewVector(1.0F).scale(6.0D));
+        var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+                mc.player, start, end, mc.player.getBoundingBox().inflate(6.0D),
+                e -> e != mc.player && e instanceof net.minecraft.world.entity.player.Player && e.isPickable(),
+                36.0D);
+        if (hit == null || !(hit.getEntity() instanceof net.minecraft.world.entity.player.Player target)) return;
+        com.sellbox.mod.client.SoundUtil.buttonClick();
+        String name = target.getName().getString();
+        String bio = com.sellbox.mod.extras.client.ExtrasClientState.onlineBios.getOrDefault(name, "");
+        if (bio.isEmpty()) {
+            for (var f : com.sellbox.mod.extras.client.ExtrasClientState.friends) {
+                if (f.name.equals(name)) { bio = f.bio == null ? "" : f.bio; break; }
+            }
+        }
+        com.sellbox.mod.extras.client.ExtrasActions.open();
+        mc.setScreen(new com.sellbox.mod.extras.client.ExtrasBioScreen(null, name, bio, false));
     }
 
     public static class Tooltips {

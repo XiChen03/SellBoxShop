@@ -55,7 +55,11 @@ public final class ExtrasClientState {
     // ── 好友 ──
     public static final List<FriendView> friends = new ArrayList<>();
     public static String myBio = "";
+    public static String myGender = "";
     public static final java.util.Map<String, String> onlineBios = new java.util.HashMap<>();
+    public static final java.util.Map<String, String> onlineGenders = new java.util.HashMap<>();
+    public static final java.util.Map<String, String> onlineUuids = new java.util.HashMap<>();
+    public static final java.util.Map<String, Integer> marketCounts = new java.util.HashMap<>();
     public static final List<FriendView> friendRequests = new ArrayList<>();
 
     /** 最近一次响应（用于错误提示） */
@@ -199,19 +203,33 @@ public final class ExtrasClientState {
                     v.name = f.has("name") ? f.get("name").getAsString() : "";
                     v.online = f.has("online") && f.get("online").getAsBoolean();
                     v.bio = f.has("bio") ? f.get("bio").getAsString() : "";
+                    v.gender = f.has("gender") ? f.get("gender").getAsString() : "";
                     friends.add(v);
                 }
             }
             admin = o.has("admin") && o.get("admin").getAsBoolean();
 
             myBio = o.has("bio") ? o.get("bio").getAsString() : "";
+            myGender = o.has("gender") ? o.get("gender").getAsString() : "";
             onlinePlayers.clear();
             onlineBios.clear();
+            onlineGenders.clear();
+            onlineUuids.clear();
+            marketCounts.clear();
             if (o.has("online")) {
                 for (var e : o.getAsJsonArray("online")) onlinePlayers.add(e.getAsString());
             }
             if (o.has("onlineBios")) {
                 for (var e : o.getAsJsonObject("onlineBios").entrySet()) onlineBios.put(e.getKey(), e.getValue().getAsString());
+            }
+            if (o.has("onlineGenders")) {
+                for (var e : o.getAsJsonObject("onlineGenders").entrySet()) onlineGenders.put(e.getKey(), e.getValue().getAsString());
+            }
+            if (o.has("onlineUuids")) {
+                for (var e : o.getAsJsonObject("onlineUuids").entrySet()) onlineUuids.put(e.getKey(), e.getValue().getAsString());
+            }
+            if (o.has("marketCounts")) {
+                for (var e : o.getAsJsonObject("marketCounts").entrySet()) marketCounts.put(e.getKey(), e.getValue().getAsInt());
             }
 
             if (o.has("signinCfg")) {
@@ -538,6 +556,12 @@ public final class ExtrasClientState {
         exchange.clear();
         friends.clear();
         friendRequests.clear();
+        myBio = "";
+        myGender = "";
+        onlineBios.clear();
+        onlineGenders.clear();
+        onlineUuids.clear();
+        marketCounts.clear();
         admin = false;
         codes.clear();
         onlinePlayers.clear();
@@ -626,6 +650,7 @@ public final class ExtrasClientState {
         public String name = "";
         public boolean online = false;
         public String bio = "";
+        public String gender = "";
     }
 
     public static final class DayReward {

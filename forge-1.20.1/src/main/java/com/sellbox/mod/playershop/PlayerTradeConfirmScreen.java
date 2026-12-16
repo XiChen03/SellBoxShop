@@ -2,27 +2,26 @@ package com.sellbox.mod.playershop;
 
 import com.sellbox.mod.gui.GuiDraw;
 import com.sellbox.mod.gui.GuiTheme;
-import com.sellbox.mod.network.ModNetwork;
-import com.sellbox.mod.shop.ShopButton;
-import com.sellbox.mod.shop.ShopEntry;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import com.sellbox.mod.shop.ShopUI;
+import com.sellbox.mod.shop.ShopEntry;
+import com.sellbox.mod.shop.ShopButton;
+import com.sellbox.mod.network.ModNetwork;
 import com.sellbox.mod.util.FontUtil;
 import com.sellbox.mod.util.ItemIcons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-
-import java.util.UUID;
 
 public class PlayerTradeConfirmScreen extends Screen {
     /** 主题对象身份恒定，切换主题就地刷新 */
     private final GuiTheme T = GuiTheme.get();
-    private int popupW = 220;
-    private int popupH = 220;
+    private int popupW = 280;
+    private int popupH = 170;
 
     private final PlayerShopScreen parentScreen;
     private final ShopEntry entry;
@@ -45,21 +44,20 @@ public class PlayerTradeConfirmScreen extends Screen {
         super.init();
         if (this.minecraft == null) this.minecraft = Minecraft.getInstance();
         if (this.font == null) this.font = Minecraft.getInstance().font;
-
         double scale = ShopUI.getScale(height);
-        int baseW = (int) Math.round(220 * scale);
-        int baseH = (int) Math.round(200 * scale);
-        int maxW = (int) (width * 0.7);
-        int maxH = (int) ((height - 48) * 0.7);
+        int baseW = (int) Math.round(280 * scale);
+        int baseH = (int) Math.round(170 * scale);
+        int maxW = (int) (width * 0.8);
+        int maxH = (int) ((height - 48) * 0.8);
         popupW = Math.min(baseW, maxW);
         popupH = Math.min(baseH, maxH);
-        float sf = Math.min((float) scale, Math.min((float) maxW / 220, (float) maxH / 200));
+        float sf = Math.min((float) scale, (float) Math.min((double) maxW / 280, (double) maxH / 170));
         int cx = width / 2;
         int cy = (height - 48) / 2;
         int left = cx - popupW / 2;
         int top = cy - popupH / 2;
 
-        int boxW = (int) Math.round(80 * sf);
+        int boxW = (int) Math.round(64 * sf);
         int boxH = (int) Math.round(16 * sf);
         int btnWSmall = (int) Math.round(40 * sf);
         int btnWMed = (int) Math.round(50 * sf);
@@ -67,7 +65,7 @@ public class PlayerTradeConfirmScreen extends Screen {
         int btnH = (int) Math.round(20 * sf);
         int btnShortH = (int) Math.round(16 * sf);
 
-        this.quantityBox = new EditBox(font, GuiDraw.innerTextX(left + (int)(60 * sf)), GuiDraw.innerTextY(top + (int)(56 * sf), boxH), GuiDraw.innerWidth(boxW), boxH, Component.translatable("gui.shop.quantity"));
+        this.quantityBox = new EditBox(font, GuiDraw.innerTextX(left + (int)(78 * sf)), GuiDraw.innerTextY(top + (int)(52 * sf), boxH), GuiDraw.innerWidth(boxW), boxH, Component.translatable("gui.shop.quantity"));
         this.quantityBox.setBordered(false);
         this.quantityBox.setValue("1");
         this.quantityBox.setResponder(s -> {
@@ -78,41 +76,57 @@ public class PlayerTradeConfirmScreen extends Screen {
         });
         this.addRenderableWidget(this.quantityBox);
 
-        int qtyBtnY = top + (int)(56 * sf) + boxH + (int)(10 * sf);
+        addRenderableWidget(new ShopButton(left + (int)(56 * sf), top + (int)(52 * sf),
+                (int) Math.round(16 * sf), boxH, Component.literal("\u2212"), btn -> adjustQuantity(-1)));
+        addRenderableWidget(new ShopButton(left + (int)(78 * sf) + boxW + (int)(4 * sf), top + (int)(52 * sf),
+                (int) Math.round(16 * sf), boxH, Component.literal("+"), btn -> adjustQuantity(1)));
+
+        int qtyBtnY = top + (int)(52 * sf) + boxH + (int)(6 * sf);
 
         iconSize = (int) Math.round(32 * sf);
         int btnStartX = left + (int)(15 * sf);
         int fourthBtnX = btnStartX + (int)(3 * 43 * sf);
-        iconX = fourthBtnX + (btnWMed - iconSize) / 2;
+        iconX = left + popupW - iconSize - 12;
         int titleBottom = top + (int)(8 * sf) + font.lineHeight;
-        int centerY = (titleBottom + qtyBtnY) / 2;
-        iconY = centerY - iconSize / 2;
+        iconY = top + (int)(28 * sf);
 
-        addRenderableWidget(new ShopButton(btnStartX, qtyBtnY, btnWSmall, btnShortH, Component.literal("\u00d71"),
+        addRenderableWidget(new ShopButton(btnStartX, qtyBtnY, btnWSmall, btnShortH, Component.literal("×1"),
                 btn -> quantityBox.setValue("1")));
-        addRenderableWidget(new ShopButton(btnStartX + (int)(43 * sf), qtyBtnY, btnWSmall, btnShortH, Component.literal("\u00d710"),
+        addRenderableWidget(new ShopButton(btnStartX + (int)(43 * sf), qtyBtnY, btnWSmall, btnShortH, Component.literal("×10"),
                 btn -> quantityBox.setValue("10")));
-        addRenderableWidget(new ShopButton(btnStartX + (int)(86 * sf), qtyBtnY, btnWSmall, btnShortH, Component.literal("\u00d764"),
+        addRenderableWidget(new ShopButton(btnStartX + (int)(86 * sf), qtyBtnY, btnWSmall, btnShortH, Component.literal("×64"),
                 btn -> quantityBox.setValue("64")));
-        addRenderableWidget(new ShopButton(fourthBtnX, qtyBtnY, btnWMed, btnShortH, Component.literal("\u00d7999"),
+        addRenderableWidget(new ShopButton(fourthBtnX, qtyBtnY, btnWMed, btnShortH, Component.literal("×999"),
                 btn -> quantityBox.setValue(String.valueOf(999))));
 
         int totalY = top + popupH - (int)(22 * sf);
         int confirmY = totalY - btnH - (int)(5 * sf);
-        addRenderableWidget(new ShopButton(left + (int)(120 * sf), confirmY, btnWBig, btnH,
+        addRenderableWidget(new ShopButton(left + (int)(150 * sf), confirmY, btnWBig, btnH,
                 Component.translatable("gui.shop.confirm"), btn -> confirmTrade()));
-        addRenderableWidget(new ShopButton(left + (int)(30 * sf), confirmY, btnWBig, btnH,
+        addRenderableWidget(new ShopButton(left + (int)(60 * sf), confirmY, btnWBig, btnH,
                 Component.translatable("gui.shop.cancel"),
                 btn -> this.minecraft.setScreen(parentScreen)));
+    }
+
+    private void adjustQuantity(int delta) {
+        int current;
+        try {
+            current = Integer.parseInt(quantityBox.getValue());
+        } catch (NumberFormatException e) {
+            current = quantityCache;
+        }
+        int next = Math.max(1, Math.min(999999, current + delta));
+        quantityBox.setValue(String.valueOf(next));
+        quantityCache = next;
     }
 
     private void confirmTrade() {
         try {
             int quantity = Integer.parseInt(quantityBox.getValue());
             if (quantity <= 0) return;
-            double pricePerUnit = ("barter".equals(entry.entryType()) && entry.barterItemId() != null) ? 0.0D : entry.price();
-            ModNetwork.CHANNEL.sendToServer(new ModNetwork.PlayerShopTradePacket(
-                    shopOwnerUUID, entry.itemId(), quantity, pricePerUnit, marketPos));
+            double pricePerUnit = ("barter".equals(entry.entryType()) && entry.barterItemId() != null)
+                    ? 0.0D : entry.price();
+            ModNetwork.CHANNEL.sendToServer(new ModNetwork.PlayerShopTradePacket(shopOwnerUUID, entry.itemId(), quantity, pricePerUnit, marketPos));
             this.minecraft.setScreen(parentScreen);
         } catch (NumberFormatException ignored) {}
     }
@@ -129,38 +143,38 @@ public class PlayerTradeConfirmScreen extends Screen {
         int cy = (height - 48) / 2;
         int left = cx - popupW / 2;
         int top = cy - popupH / 2;
-        float maxSfW = (float) (width * 0.7) / 220;
-        float maxSfH = (float) ((height - 48) * 0.7) / 200;
+        float maxSfW = (float) (width * 0.8) / 280;
+        float maxSfH = (float) ((height - 48) * 0.8) / 170;
         float sf = Math.min((float) ShopUI.getScale(height), Math.min(maxSfW, maxSfH));
 
         fillRoundedRect(g, left, top, popupW, popupH, T.popupBg);
         g.fill(left + 2, top, left + popupW - 2, top + 1, T.accentStripe);
         super.render(g, mx, my, pt);
 
-        String displayName = entry.getDisplayName().getString();
         boolean isBarter = "barter".equals(entry.entryType()) && entry.barterItemId() != null;
+        String displayName = entry.getDisplayName().getString();
+        int qty = entry.quantity();
         String titleStr;
         if (isBarter) {
             String offerName = entry.createBarterOfferStack().isEmpty() ? "?" : entry.createBarterOfferStack().getHoverName().getString();
             int offerQ = Math.max(1, entry.barterItemQty());
-            int goodsQ = Math.max(1, entry.quantity());
+            int goodsQ = Math.max(1, qty);
             titleStr = "购买: " + displayName + " x" + (goodsQ * quantityCache);
         } else {
-            boolean isSellTrade = entry.tradeType() == ShopEntry.TradeType.SELL;
-            titleStr = isSellTrade
-                    ? Component.translatable("gui.sellbox.trade_buy_title", displayName).getString()
-                    : Component.translatable("gui.sellbox.trade_sell_title", displayName).getString();
+            String tradeType = entry.tradeType() == ShopEntry.TradeType.BUY ? "购买" : "出售";
+            titleStr = tradeType + " - " + displayName + (qty > 1 ? " x" + qty : "");
         }
-        FontUtil.drawAutoFitCentered(g, font, titleStr, cx, top + (int)(8 * sf), popupW - 10, T.textTitle);
+        Component title = Component.literal(titleStr);
+        FontUtil.drawAutoFitCentered(g, font, title.getString(), cx, top + (int)(8 * sf), popupW - 10, T.textTitle);
 
         if (!isBarter) {
-            Component price = Component.translatable("gui.sellbox.trade_unit_price", com.sellbox.mod.util.MoneyFormat.format(entry.price()));
-            FontUtil.drawAutoFitText(g, font, price.getString(), left + (int)(15 * sf), top + (int)(38 * sf), popupW - (int)(20 * sf), T.textPrice);
+            Component price = Component.literal("单价: ¥" + com.sellbox.mod.util.MoneyFormat.format(entry.price()));
+            FontUtil.drawAutoFitText(g, font, price.getString(), left + (int)(15 * sf), top + (int)(30 * sf), popupW - (int)(20 * sf), T.textPrice);
         } else {
             int offerQ = Math.max(1, entry.barterItemQty());
             Component barterPrice = Component.literal("单价: " +
                     entry.createBarterOfferStack().getHoverName().getString() + " x" + offerQ);
-            FontUtil.drawAutoFitText(g, font, barterPrice.getString(), left + (int)(15 * sf), top + (int)(38 * sf), popupW - (int)(20 * sf), T.textPrice);
+            FontUtil.drawAutoFitText(g, font, barterPrice.getString(), left + (int)(15 * sf), top + (int)(30 * sf), popupW - (int)(20 * sf), T.textPrice);
         }
 
         ItemStack itemStack = entry.createStack();
@@ -171,7 +185,7 @@ public class PlayerTradeConfirmScreen extends Screen {
             fillRoundedRect(g, iconX - pad, iconY - pad, iconSize + pad * 2, iconSize + pad * 2, T.cellBg);
         }
         GuiDraw.iconFrame(g, iconX, iconY, iconSize);
-        ItemIcons.render(g, itemStack, iconX, iconY);
+        ItemIcons.renderScaled(g, itemStack, iconX, iconY, iconSize);
 
         if (mx >= iconX && mx <= iconX + iconSize && my >= iconY && my <= iconY + iconSize) {
             ItemStack tooltipStack = itemStack.copy();
@@ -185,12 +199,12 @@ public class PlayerTradeConfirmScreen extends Screen {
             }
         }
 
-        int boxW = (int) Math.round(80 * sf);
+        int boxW = (int) Math.round(64 * sf);
         int boxH = (int) Math.round(16 * sf);
-        drawBox(g, left + (int)(60 * sf), GuiDraw.innerTextY(top + (int)(56 * sf), boxH), GuiDraw.innerWidth(boxW), boxH, quantityBox.isFocused());
+        drawBox(g, left + (int)(78 * sf), top + (int)(52 * sf), boxW, boxH, quantityBox.isFocused());
 
-        Component qtyLabel = Component.translatable("gui.sellbox.quantity_label");
-        FontUtil.drawAutoFitText(g, font, qtyLabel.getString(), left + (int)(15 * sf), top + (int)(58 * sf), (int)(40 * sf), T.textPrimary);
+        Component qtyLabel = Component.literal("数量:");
+        FontUtil.drawAutoFitText(g, font, qtyLabel.getString(), left + (int)(15 * sf), top + (int)(54 * sf), (int)(40 * sf), T.textPrimary);
 
         String totalStr;
         if (isBarter) {

@@ -157,6 +157,18 @@ public final class ExtrasActions {
         com.sellbox.mod.network.ModNetwork.sendExtrasRequest(o.toString());
     }
 
+    public static void friendTp(String uuid) {
+        JsonObject o = base("friend_tp");
+        o.addProperty("uuid", uuid);
+        com.sellbox.mod.network.ModNetwork.sendExtrasRequest(o.toString());
+    }
+
+    public static void friendReject(String uuid) {
+        JsonObject o = base("friend_reject");
+        o.addProperty("uuid", uuid);
+        com.sellbox.mod.network.ModNetwork.sendExtrasRequest(o.toString());
+    }
+
 
     // ════════════════════════════════════════════
     //  管理员动作
@@ -335,8 +347,13 @@ public final class ExtrasActions {
 
     /** 动画结束/跳过/关闭后通知服务端发放已抽中的开箱物品 */
     public static void bioSet(String bio) {
+        bioSet(bio, "");
+    }
+
+    public static void bioSet(String bio, String gender) {
         JsonObject o = base("bio_set");
         o.addProperty("bio", bio == null ? "" : bio);
+        o.addProperty("gender", gender == null ? "" : gender);
         send(o);
     }
 

@@ -128,6 +128,12 @@ public class ExtrasScreen extends Screen {
     // ── 转账页的「选好友」下拉 ──
     boolean friendPickerOpen = false;
     int friendPickerScroll = 0;
+    // 好友页三个分类各自的滚动位置与当前布局区域
+    int friendReqScroll = 0, friendListScroll = 0, friendStrangerScroll = 0;
+    int friendReqTop = 0, friendReqBottom = 0;
+    int friendListTop = 0, friendListBottom = 0;
+    int friendStrangerTop = 0, friendStrangerBottom = 0;
+    int friendReqCount = 0, friendListCount = 0, friendStrangerCount = 0;
 
     // ── 邮箱页的「写邮件」面板（玩家对玩家） ──
     boolean composeOpen = false;
@@ -729,6 +735,21 @@ public class ExtrasScreen extends Screen {
             return true;
         }
 
+        if (tab == TAB_FRIEND) {
+            int ly = (int) ((mouseY - panelTop) / sf);
+            if (ly >= friendReqTop && ly < friendReqBottom && friendReqCount > 6) {
+                friendReqScroll = Math.max(0, Math.min(friendReqCount - 6, friendReqScroll - dir));
+                return true;
+            }
+            if (ly >= friendListTop && ly < friendListBottom && friendListCount > 6) {
+                friendListScroll = Math.max(0, Math.min(friendListCount - 6, friendListScroll - dir));
+                return true;
+            }
+            if (ly >= friendStrangerTop && ly < friendStrangerBottom && friendStrangerCount > 6) {
+                friendStrangerScroll = Math.max(0, Math.min(friendStrangerCount - 6, friendStrangerScroll - dir));
+                return true;
+            }
+        }
         if (tab == TAB_MAIL || tab == TAB_EXCHANGE || tab == TAB_FRIEND || tab == TAB_CRATE) {
             int step = tab == TAB_FRIEND ? 12 : 2;   // 好友页是像素滚动
             scroll -= dir * step;
@@ -836,7 +857,8 @@ public class ExtrasScreen extends Screen {
 
     /** 只有这些成功动作保留右下角提示，其余（管理员保存、兑换、复制等）不再刷屏 */
     private static final Set<String> IMPORTANT_SUCCESS = Set.of(
-            "sign_in", "redeem", "transfer", "mail_claim", "mail_claim_all");
+            "sign_in", "redeem", "transfer", "mail_claim", "mail_claim_all",
+            "friend_add", "friend_accept", "friend_reject");
 
     @Override
     public boolean isPauseScreen() {

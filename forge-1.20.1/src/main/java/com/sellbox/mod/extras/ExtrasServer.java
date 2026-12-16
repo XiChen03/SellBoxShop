@@ -78,7 +78,9 @@ public final class ExtrasServer {
                 case "redeem"         -> handleRedeem(player, req, resp);
                 case "friend_add"     -> handleFriendAdd(player, req, resp);
                 case "friend_accept"  -> handleFriendAccept(player, req, resp);
+                case "friend_reject"  -> handleFriendReject(player, req, resp);
                 case "friend_remove"  -> handleFriendRemove(player, req, resp);
+                case "friend_tp"      -> handleFriendTp(player, req, resp);
                 case "bio_set"        -> handleBioSet(player, req, resp);
                 case "admin_rate_set"    -> handleAdminRateSet(player, req, resp);
                 case "admin_rate_hold"   -> handleAdminRateHold(player, req, resp);
@@ -384,8 +386,11 @@ public final class ExtrasServer {
         ExtrasManager.markDirty();
         // 立刻刷新收款人的余额/邮箱，否则对方开着面板时看不到这笔转账
         sendState(target);
-        ExtrasNotices.mail(target, "extras.notice.mail.title", new Object[0],
-                "extras.notice.mail.incoming", new Object[]{player.getName().getString()});
+        ExtrasNotices.send(target, "extras.notice.transfer.title", new Object[0],
+                "extras.notice.transfer.text",
+                new Object[]{player.getName().getString(),
+                        com.sellbox.mod.util.MoneyFormat.format(amount)},
+                "money", "sale");
 
         ok(resp, "extras.msg.transfer_ok", target.getName().getString(), amount);
         resp.addProperty("balance", SellBoxEconomy.getBalance(player));
@@ -619,33 +624,65 @@ public final class ExtrasServer {
 
     private static void handleBioSet(ServerPlayer player, JsonObject req, JsonObject resp) {
         String bio = req.has("bio") ? req.get("bio").getAsString() : "";
+        String gender = req.has("gender") ? req.get("gender").getAsString() : "";
+        if (!"male".equals(gender) && !"female".equals(gender)) gender = "";
         if (bio.length() > 10000) { fail(resp, "extras.msg.admin_bad_value"); return; }
         ExtrasData data = ExtrasManager.get(player.getUUID());
         data.bio = bio;
+        data.gender = gender;
         ExtrasManager.markDirty();
+        ExtrasManager.save();
         for (ServerPlayer p : player.server.getPlayerList().getPlayers()) sendState(p);
         ok(resp, "extras.msg.bio_saved");
+    }
+
+    private static void handleFriendTp(ServerPlayer player, JsonObject req, JsonObject resp) {
+        UUID targetId;
+        try {
+            targetId = UUID.fromString(req.has("uuid") ? req.get("uuid").getAsString() : "");
+        } catch (Exception e) {
+            fail(resp, "extras.msg.friend_not_friend");
+            return;
+        }
+        ExtrasData data = ExtrasManager.get(player.getUUID());
+        if (!data.friends.containsKey(targetId)) {
+            fail(resp, "extras.msg.friend_not_friend");
+            return;
+        }
+        ServerPlayer target = player.server.getPlayerList().getPlayer(targetId);
+        if (target == null || target == player) {
+            fail(resp, "extras.msg.player_offline", targetId.toString());
+            return;
+        }
+        player.teleportTo(target.serverLevel(), target.getX(), target.getY(), target.getZ(),
+                target.getYRot(), target.getXRot());
+        ExtrasNotices.send(target, "extras.notice.teleport.title", new Object[0],
+                "extras.notice.teleport.text", new Object[]{player.getName().getString()},
+                "info", "info");
+        ok(resp, "extras.msg.friend_tp_ok", target.getName().getString());
     }
 
     private static void handleFriendAdd(ServerPlayer player, JsonObject req, JsonObject resp) {
         String name = req.has("name") ? req.get("name").getAsString().trim() : "";
         if (name.isEmpty()) { fail(resp, "extras.msg.friend_no_name"); return; }
 
-        ServerPlayer target = player.server.getPlayerList().getPlayerByName(name);
-        if (target == null) { fail(resp, "extras.msg.player_offline", name); return; }
-        if (target.getUUID().equals(player.getUUID())) { fail(resp, "extras.msg.friend_self"); return; }
+        UUID targetId = resolveUuid(player.server, name);
+        if (targetId == null) { fail(resp, "extras.msg.player_not_found", name); return; }
+        if (targetId.equals(player.getUUID())) { fail(resp, "extras.msg.friend_self"); return; }
+        ServerPlayer target = player.server.getPlayerList().getPlayer(targetId);
+        String targetName = target != null ? target.getName().getString() : name;
 
         ExtrasData mine = ExtrasManager.get(player.getUUID());
-        if (mine.friends.containsKey(target.getUUID())) { fail(resp, "extras.msg.friend_exists"); return; }
+        if (mine.friends.containsKey(targetId)) { fail(resp, "extras.msg.friend_exists"); return; }
         if (mine.friends.size() >= ExtrasConfig.MAX_FRIENDS) { fail(resp, "extras.msg.friend_full"); return; }
 
-        ExtrasData theirs = ExtrasManager.get(target.getUUID());
+        ExtrasData theirs = ExtrasManager.get(targetId);
         if (theirs.friendRequests.size() >= ExtrasConfig.MAX_FRIEND_REQUESTS) {
             fail(resp, "extras.msg.friend_req_full");
             return;
         }
         if (theirs.friends.containsKey(player.getUUID())) {
-            mine.friends.put(target.getUUID(), target.getName().getString());
+            mine.friends.put(targetId, targetName);
             ok(resp, "extras.msg.friend_exists_ok");
             return;
         }
@@ -653,12 +690,13 @@ public final class ExtrasServer {
         theirs.friendRequests.add(player.getUUID());
         ExtrasManager.markDirty();
         // 对方开着扩展面板时也要立刻看到新的好友申请
-        sendState(target);
-
-        target.displayClientMessage(
-                Component.translatable("extras.msg.friend_request_notice",
-                        player.getName().getString()).withStyle(net.minecraft.ChatFormatting.YELLOW), false);
-        ok(resp, "extras.msg.friend_sent", target.getName().getString());
+        if (target != null) {
+            sendState(target);
+            ExtrasNotices.send(target, "extras.notice.friend_request.title", new Object[0],
+                    "extras.notice.friend_request.text", new Object[]{player.getName().getString()},
+                    "mail", "mail");
+        }
+        ok(resp, "extras.msg.friend_sent", targetName);
     }
 
     private static void handleFriendAccept(ServerPlayer player, JsonObject req, JsonObject resp) {
@@ -686,9 +724,33 @@ public final class ExtrasServer {
         ExtrasManager.markDirty();
         // 对方的面板（如果开着）也要立刻看到好友列表变化
         ServerPlayer other = player.server.getPlayerList().getPlayer(from);
-        if (other != null) sendState(other);
+        if (other != null) {
+            sendState(other);
+            ExtrasNotices.send(other, "extras.notice.friend_accepted.title", new Object[0],
+                    "extras.notice.friend_accepted.text", new Object[]{player.getName().getString()},
+                    "mail", "mail");
+        }
 
         ok(resp, "extras.msg.friend_accepted", name);
+    }
+
+    private static void handleFriendReject(ServerPlayer player, JsonObject req, JsonObject resp) {
+        String uuidStr = req.has("uuid") ? req.get("uuid").getAsString() : "";
+        UUID from;
+        try { from = UUID.fromString(uuidStr); } catch (Throwable t) { fail(resp, "extras.msg.bad_uuid"); return; }
+        ExtrasData mine = ExtrasManager.get(player.getUUID());
+        if (!mine.friendRequests.remove(from)) { fail(resp, "extras.msg.friend_req_missing"); return; }
+        ExtrasManager.markDirty();
+        sendState(player);
+        String name = nameOf(player.server, from);
+        ServerPlayer other = player.server.getPlayerList().getPlayer(from);
+        if (other != null) {
+            sendState(other);
+            ExtrasNotices.send(other, "extras.notice.friend_rejected.title", new Object[0],
+                    "extras.notice.friend_rejected.text", new Object[]{player.getName().getString()},
+                    "error", "error");
+        }
+        ok(resp, "extras.msg.friend_rejected", name);
     }
 
     private static void handleFriendRemove(ServerPlayer player, JsonObject req, JsonObject resp) {
@@ -719,7 +781,29 @@ public final class ExtrasServer {
             var opt = cache.get(name);
             if (opt.isPresent()) return opt.get().getId();
         }
-        return null;
+        return ExtrasManager.findUuidByKnownName(name);
+    }
+
+    /** 玩家进入服务器时记录名字，供离线添加好友使用 */
+    public static void recordKnownPlayer(ServerPlayer player) {
+        if (player == null) return;
+        ExtrasData data = ExtrasManager.get(player.getUUID());
+        String name = player.getName().getString();
+        if (!name.equals(data.playerName)) {
+            data.playerName = name;
+            ExtrasManager.markDirty();
+        }
+    }
+
+    /** 玩家上线时，把离线期间收到的好友申请用右下角提示补发出来 */
+    public static void notifyPendingFriendRequests(ServerPlayer player) {
+        if (player == null) return;
+        ExtrasData data = ExtrasManager.get(player.getUUID());
+        for (UUID from : data.friendRequests) {
+            String name = nameOf(player.server, from);
+            ExtrasNotices.send(player, "extras.notice.friend_request.title", new Object[0],
+                    "extras.notice.friend_request.text", new Object[]{name}, "mail", "mail");
+        }
     }
 
     private static String nameOf(MinecraftServer server, UUID uuid) {
@@ -1407,6 +1491,7 @@ public final class ExtrasServer {
             JsonObject o = new JsonObject();
             o.addProperty("balance", SellBoxEconomy.getBalance(player));
             o.addProperty("bio", data.bio == null ? "" : data.bio);
+            o.addProperty("gender", data.gender == null ? "" : data.gender);
 
             JsonObject sign = new JsonObject();
             int liveStreak = data.effectiveStreak();
@@ -1507,6 +1592,7 @@ public final class ExtrasServer {
                 fo.addProperty("online", player.server.getPlayerList().getPlayer(e.getKey()) != null);
                 ExtrasData fd = ExtrasManager.find(e.getKey());
                 fo.addProperty("bio", fd == null || fd.bio == null ? "" : fd.bio);
+                fo.addProperty("gender", fd == null || fd.gender == null ? "" : fd.gender);
                 friends.add(fo);
             }
             o.add("friends", friends);
@@ -1521,13 +1607,26 @@ public final class ExtrasServer {
             o.add("requests", reqs);
             JsonArray allOnline = new JsonArray();
             JsonObject allOnlineBios = new JsonObject();
+            JsonObject allOnlineGenders = new JsonObject();
+            JsonObject allOnlineUuids = new JsonObject();
             for (ServerPlayer p : player.server.getPlayerList().getPlayers()) {
                 allOnline.add(p.getName().getString());
                 ExtrasData od = ExtrasManager.find(p.getUUID());
                 allOnlineBios.addProperty(p.getName().getString(), od == null || od.bio == null ? "" : od.bio);
+                allOnlineGenders.addProperty(p.getName().getString(), od == null || od.gender == null ? "" : od.gender);
+                allOnlineUuids.addProperty(p.getName().getString(), p.getUUID().toString());
             }
             o.add("online", allOnline);
             o.add("onlineBios", allOnlineBios);
+            o.add("onlineGenders", allOnlineGenders);
+            o.add("onlineUuids", allOnlineUuids);
+
+            // 市场商品数量：BIO 页的「他的市场」用来判断是否为空
+            JsonObject marketCounts = new JsonObject();
+            for (var e : com.sellbox.mod.playershop.PlayerShopConfig.getAllShops().entrySet()) {
+                marketCounts.addProperty(e.getKey().toString(), e.getValue().items().size());
+            }
+            o.add("marketCounts", marketCounts);
 
             // 管理模式：额外下发兑换码列表（管理模式由 OP 指令开启，与权限等级无关）
             boolean admin = adminMode.contains(player.getUUID());
@@ -1555,11 +1654,17 @@ public final class ExtrasServer {
                 }
                 o.add("online", onlines);
                 JsonObject onlineBios = new JsonObject();
+                JsonObject onlineGenders = new JsonObject();
+                JsonObject onlineUuids = new JsonObject();
                 for (ServerPlayer p : player.server.getPlayerList().getPlayers()) {
                     ExtrasData od = ExtrasManager.find(p.getUUID());
                     onlineBios.addProperty(p.getName().getString(), od == null || od.bio == null ? "" : od.bio);
+                    onlineGenders.addProperty(p.getName().getString(), od == null || od.gender == null ? "" : od.gender);
+                    onlineUuids.addProperty(p.getName().getString(), p.getUUID().toString());
                 }
                 o.add("onlineBios", onlineBios);
+                o.add("onlineGenders", onlineGenders);
+                o.add("onlineUuids", onlineUuids);
             }
 
             // 签到规则（所有人都要，签到页要显示奖励数字）

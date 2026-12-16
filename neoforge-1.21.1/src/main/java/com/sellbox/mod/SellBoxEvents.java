@@ -267,6 +267,8 @@ public class SellBoxEvents {
     static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
+        com.sellbox.mod.extras.ExtrasServer.recordKnownPlayer(player);
+        com.sellbox.mod.extras.ExtrasServer.notifyPendingFriendRequests(player);
         ModPayloads.sendAllPricesToPlayer(player);
         OrderToCookCompat.recycleOldCoins(player);
         ModPayloads.sendBalanceToPlayer(player);

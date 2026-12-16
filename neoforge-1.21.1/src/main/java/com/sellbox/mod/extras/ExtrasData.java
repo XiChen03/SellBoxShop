@@ -38,6 +38,10 @@ public final class ExtrasData {
     public boolean welcomeSent = false;
     /** 个人介绍，允许图片链接，最多 10000 字符 */
     public String bio = "";
+    /** 玩家最近使用的名字，用于离线好友申请查找 */
+    public String playerName = "";
+    /** 性别：""=未选择，"male"/"female" */
+    public String gender = "";
     /**
      * 保底计数：箱体 id → 累计多少次没开出「保底品质及以上」。
      * <p>
@@ -212,6 +216,8 @@ public final class ExtrasData {
         o.addProperty("bestStreak", bestStreak);
         o.addProperty("streak", streak);
         o.addProperty("bio", bio == null ? "" : bio);
+        o.addProperty("gender", gender == null ? "" : gender);
+        o.addProperty("playerName", playerName == null ? "" : playerName);
         o.addProperty("lastSignDay", lastSignDay);
         o.addProperty("welcomeSent", welcomeSent);
 
@@ -251,6 +257,8 @@ public final class ExtrasData {
         if (o == null) return d;
         d.bestStreak = getInt(o, "bestStreak");
         d.bio = o.has("bio") ? o.get("bio").getAsString() : "";
+        d.gender = o.has("gender") ? o.get("gender").getAsString() : "";
+        d.playerName = o.has("playerName") ? o.get("playerName").getAsString() : "";
         d.streak = getInt(o, "streak");
         d.lastSignDay = getLong(o, "lastSignDay");
         d.welcomeSent = o.has("welcomeSent") && o.get("welcomeSent").getAsBoolean();

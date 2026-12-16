@@ -4,6 +4,7 @@ import com.sellbox.mod.client.ChatImagePreview;
 import com.sellbox.mod.client.ChatImageViewerScreen;
 import com.sellbox.mod.gui.GuiDraw;
 import com.sellbox.mod.gui.GuiTheme;
+import com.sellbox.mod.playershop.PlayerShopScreen;
 import com.sellbox.mod.shop.ShopButton;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,6 +15,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -47,6 +49,10 @@ public class ExtrasBioScreen extends Screen {
     private final List<Token> tokens = new ArrayList<>();
     private int selAnchor = -1, selEnd = -1;
     private boolean selectingText = false;
+    private String draftGender = "";
+    private long marketEmptyUntil = 0L;
+    private boolean friendRequested = false;
+    private String lastStateJson = "";
 
     public ExtrasBioScreen(ExtrasScreen parent, String owner, String bio, boolean editable) {
         super(Component.literal(editable ? "我的 BIO" : owner + " 的 BIO"));
@@ -55,6 +61,7 @@ public class ExtrasBioScreen extends Screen {
         this.bioText = bio == null ? "" : bio;
         this.editable = editable;
         this.editing = false;
+        this.draftGender = resolveGender();
     }
 
     private float uiScale() {
@@ -65,6 +72,76 @@ public class ExtrasBioScreen extends Screen {
     private int panelTop() { return Math.round((height - DESIGN_H * uiScale()) / 2.0F); }
     private int designMouseX(double mx) { return (int) Math.floor((mx - panelLeft()) / uiScale()); }
     private int designMouseY(double my) { return (int) Math.floor((my - panelTop()) / uiScale()); }
+
+    private String resolveOwnerUuid() {
+        if (editable) {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.player == null ? "" : mc.player.getUUID().toString();
+        }
+        for (var f : ExtrasClientState.friends) {
+            if (f.name.equals(owner)) return f.uuid;
+        }
+        return ExtrasClientState.onlineUuids.getOrDefault(owner, "");
+    }
+
+    private String resolveGender() {
+        if (editable) return editing ? draftGender : ExtrasClientState.myGender;
+        for (var f : ExtrasClientState.friends) {
+            if (f.name.equals(owner)) return f.gender == null ? "" : f.gender;
+        }
+        return ExtrasClientState.onlineGenders.getOrDefault(owner, "");
+    }
+
+    private boolean isFriendOwner() {
+        for (var f : ExtrasClientState.friends) if (f.name.equals(owner)) return true;
+        return false;
+    }
+
+    private void showMarketEmpty() {
+        marketEmptyUntil = System.currentTimeMillis() + 3000L;
+    }
+
+    private int genderBaseX() {
+        return 20 + font.width("编辑我的 BIO") + 13;
+    }
+
+    private void renderGenderOptions(GuiGraphics g) {
+        int x = genderBaseX(), y = 16;
+        ExtrasGender.drawRadio(g, "male", "male".equals(draftGender), x, y, 12);
+        g.drawString(font, "男", x + 16, y + 2, "male".equals(draftGender) ? 0xFF2E86DE : T.textSecondary,
+                GuiDraw.shadow());
+        int x2 = x + 54;
+        ExtrasGender.drawRadio(g, "female", "female".equals(draftGender), x2, y, 12);
+        g.drawString(font, "女", x2 + 16, y + 2, "female".equals(draftGender) ? 0xFFFF699E : T.textSecondary,
+                GuiDraw.shadow());
+    }
+
+    private void openOwnerMarket() {
+        String uuid = resolveOwnerUuid();
+        if (uuid.isEmpty()) { showMarketEmpty(); return; }
+        int count = ExtrasClientState.marketCounts.getOrDefault(uuid, 0);
+        if (count <= 0) { showMarketEmpty(); return; }
+        try {
+            Minecraft.getInstance().setScreen(new PlayerShopScreen(null, UUID.fromString(uuid)));
+        } catch (Exception e) {
+            showMarketEmpty();
+        }
+    }
+
+    private String resolveBio() {
+        for (var f : ExtrasClientState.friends) {
+            if (f.name.equals(owner)) return f.bio == null ? "" : f.bio;
+        }
+        return ExtrasClientState.onlineBios.getOrDefault(owner, "");
+    }
+
+    private void removeFriend() {
+        String uuid = resolveOwnerUuid();
+        if (uuid.isEmpty()) return;
+        ExtrasClientState.friends.removeIf(f -> f.uuid.equals(uuid));
+        ExtrasActions.friendRemove(uuid);
+        this.rebuildWidgets();
+    }
 
     @Override
     protected void init() {
@@ -81,7 +158,24 @@ public class ExtrasBioScreen extends Screen {
             addRenderableWidget(new ShopButton(542, 14, 24, 18, Component.literal("✓"), b -> save()));
         } else if (editable) {
             addRenderableWidget(new ShopButton(542, 14, 24, 18, Component.literal("✎"),
-                    b -> { editing = true; this.rebuildWidgets(); }));
+                    b -> { draftGender = resolveGender(); editing = true; this.rebuildWidgets(); }));
+        } else {
+            if (isFriendOwner()) {
+                addRenderableWidget(new ShopButton(468, 14, 44, 18, Component.literal("删好友"),
+                        b -> removeFriend()));
+            } else if (friendRequested) {
+                addRenderableWidget(new ShopButton(468, 14, 44, 18, Component.literal("已申请"),
+                        b -> {}));
+            } else {
+                addRenderableWidget(new ShopButton(468, 14, 44, 18, Component.literal("加好友"),
+                        b -> {
+                            ExtrasActions.friendAdd(owner);
+                            friendRequested = true;
+                            this.rebuildWidgets();
+                        }));
+            }
+            addRenderableWidget(new ShopButton(516, 14, 46, 18, Component.literal("市场"),
+                    b -> openOwnerMarket()));
         }
         addRenderableWidget(new ShopButton(570, 14, 24, 18, Component.literal("✗"),
                 b -> Minecraft.getInstance().setScreen(parent)));
@@ -90,13 +184,24 @@ public class ExtrasBioScreen extends Screen {
     private void save() {
         bioText = bioBox == null ? "" : bioBox.getValue();
         ExtrasClientState.myBio = bioText;
-        ExtrasActions.bioSet(bioText);
+        ExtrasClientState.myGender = draftGender;
+        ExtrasActions.bioSet(bioText, draftGender);
         editing = false;
         this.rebuildWidgets();
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
+        String state = com.sellbox.mod.network.ModNetwork.clientExtrasState;
+        if (state != null && !state.equals(lastStateJson)) {
+            lastStateJson = state;
+            ExtrasClientState.apply(state);
+            if (!editing) {
+                draftGender = resolveGender();
+                this.rebuildWidgets();
+            }
+        }
+        if (!editable) bioText = resolveBio();
         g.fill(0, 0, width, height, T.screenBackground);
         float s = uiScale();
         int pl = panelLeft(), ptop = panelTop();
@@ -104,8 +209,20 @@ public class ExtrasBioScreen extends Screen {
         g.pose().translate(pl, ptop, 0);
         g.pose().scale(s, s, 1.0F);
         GuiDraw.fillRounded(g, 0, 0, DESIGN_W, DESIGN_H, T.popupBg);
-        g.drawString(font, editing ? "编辑我的 BIO" : (editable ? "我的 BIO" : owner + " 的 BIO"),
-                20, 18, T.textTitle, GuiDraw.shadow());
+        String title = editing ? "编辑我的 BIO" : (editable ? "我的 BIO" : owner + " 的 BIO");
+        g.drawString(font, title, 20, 18, T.textTitle, GuiDraw.shadow());
+        if (editing) {
+            renderGenderOptions(g);
+        } else {
+            ExtrasGender.draw(g, resolveGender(), 20 + font.width(title) + 5, 16, 12);
+        }
+        if (!editing && System.currentTimeMillis() < marketEmptyUntil) {
+            g.pose().pushPose();
+            g.pose().translate(DESIGN_W / 2.0F, 16.5F, 0.0F);
+            g.pose().scale(1.25F, 1.25F, 1.0F);
+            g.drawCenteredString(font, "该玩家暂未上架商品", 0, 0, T.textHint);
+            g.pose().popPose();
+        }
         GuiDraw.fillRounded(g, 16, 36, DESIGN_W - 32, DESIGN_H - 64, T.cellBg);
         int frame = T.cellBorder != 0 ? T.cellBorder : T.separatorLine;
         if (frame != 0) GuiDraw.borderRounded(g, 16, 36, DESIGN_W - 32, DESIGN_H - 64, frame);
@@ -214,6 +331,19 @@ public class ExtrasBioScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         double dmx = (mx - panelLeft()) / uiScale();
         double dmy = (my - panelTop()) / uiScale();
+        if (editing && button == 0 && dmy >= 14 && dmy <= 32) {
+            int x = genderBaseX();
+            if (dmx >= x && dmx <= x + 44) {
+                draftGender = "male";
+                com.sellbox.mod.client.SoundUtil.buttonClick();
+                return true;
+            }
+            if (dmx >= x + 54 && dmx <= x + 98) {
+                draftGender = "female";
+                com.sellbox.mod.client.SoundUtil.buttonClick();
+                return true;
+            }
+        }
         if (super.mouseClicked(dmx, dmy, button)) return true;
         if (editing) return false;
         float s = uiScale();

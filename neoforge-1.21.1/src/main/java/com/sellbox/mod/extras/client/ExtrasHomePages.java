@@ -568,6 +568,28 @@ final class ExtrasHomePages {
                 new ExtrasBioScreen(host, name, bio == null ? "" : bio, editable));
     }
 
+    private static void drawFriendHead(GuiGraphics g, String uuid, String name, int x, int y) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        net.minecraft.resources.ResourceLocation tex = null;
+        if (mc.level != null) {
+            for (var p : mc.level.players()) {
+                if (p.getUUID().toString().equals(uuid)) {
+                    tex = p.getSkin().texture();
+                    break;
+                }
+            }
+        }
+        if (tex == null) {
+            try {
+                tex = net.minecraft.client.resources.DefaultPlayerSkin.get(java.util.UUID.fromString(uuid)).texture();
+            } catch (Exception ignored) {}
+        }
+        if (tex != null) {
+            g.blit(tex, x, y, 10, 10, 8, 8, 8, 8, 64, 64);
+            g.blit(tex, x, y, 10, 10, 40, 8, 8, 8, 64, 64);
+        }
+    }
+
     private static void openPrivateMessage(String name) {
         net.minecraft.client.Minecraft.getInstance().setScreen(
                 new net.minecraft.client.gui.screens.ChatScreen("/msg " + name + " "));
@@ -582,116 +604,156 @@ final class ExtrasHomePages {
                 return;
             }
             ExtrasActions.friendAdd(host.friendBox.getValue().trim());
-            // 成功后由 ExtrasScreen.tick 清空，失败时保留昵称方便重试
         });
-
         host.button(g, l + 160, t + ROW1, 48, 16, "我的BIO", false, mx, my,
                 () -> openBio(host, "我", ExtrasClientState.myBio, true));
 
         int viewTop = t + ROW1 + 26;
         int viewBottom = b;
-        int rowH = 18, headerH = 12;
-        int requests = ExtrasClientState.friendRequests.size();
-        int friends = ExtrasClientState.friends.size();
-        int strangerCount = 0;
+        int rowH = 18, headerH = 12, maxRows = 6;
+        var requestsList = ExtrasClientState.friendRequests;
+        var friendsList = ExtrasClientState.friends;
+        int requests = requestsList.size();
+        int friends = friendsList.size();
         String selfName = net.minecraft.client.Minecraft.getInstance().player == null ? ""
                 : net.minecraft.client.Minecraft.getInstance().player.getGameProfile().getName();
+        java.util.List<String> strangerList = new java.util.ArrayList<>();
         for (String onlineName : ExtrasClientState.onlinePlayers) {
             if (onlineName.equals(selfName)) continue;
             boolean isFriend = false;
-            for (var f : ExtrasClientState.friends) if (f.name.equals(onlineName)) { isFriend = true; break; }
-            if (!isFriend) strangerCount++;
+            for (var f : friendsList) if (f.name.equals(onlineName)) { isFriend = true; break; }
+            if (!isFriend) strangerList.add(onlineName);
         }
-        int totalH = headerH + requests * rowH + 6 + headerH + friends * rowH + 6 + headerH + strangerCount * rowH;
+        int strangers = strangerList.size();
+        int reqRows = Math.min(requests, maxRows);
+        int friendRows = Math.min(friends, maxRows);
+        int strangerRows = Math.min(strangers, maxRows);
 
-        int maxScroll = Math.max(0, totalH - Math.max(0, viewBottom - viewTop));
+        host.friendReqScroll = Math.max(0, Math.min(host.friendReqScroll, Math.max(0, requests - maxRows)));
+        host.friendListScroll = Math.max(0, Math.min(host.friendListScroll, Math.max(0, friends - maxRows)));
+        host.friendStrangerScroll = Math.max(0, Math.min(host.friendStrangerScroll, Math.max(0, strangers - maxRows)));
+
+        int totalH = headerH + reqRows * rowH
+                + 6 + headerH + friendRows * rowH
+                + 6 + headerH + strangerRows * rowH;
+        int viewH = Math.max(1, viewBottom - viewTop);
+        int maxScroll = Math.max(0, totalH - viewH);
         host.scroll = Math.max(0, Math.min(host.scroll, maxScroll));
 
-        GuiDraw.section(g, l - 2, viewTop - 3, r - l + 4, Math.max(30, viewBottom - viewTop + 3));
+        GuiDraw.section(g, l - 2, viewTop - 3, r - l + 4, viewH + 3);
         int y = viewTop - host.scroll;
-        if (y + headerH > viewTop && y < viewBottom) {
+
+        // 待处理申请
+        int reqTop = y;
+        if (reqTop + headerH > viewTop && reqTop < viewBottom) {
             g.drawString(host.font(), ExtrasUi.tr("extras.friend.requests", requests),
-                    l, y, host.T.textTitle, GuiDraw.shadow());
+                    l, reqTop, host.T.textTitle, GuiDraw.shadow());
         }
-        y += headerH;
-
-        for (var f : ExtrasClientState.friendRequests) {
-            if (y >= viewBottom) break;
-            if (y >= viewTop) {
-                boolean rh = mx >= l && mx < r && my >= y && my < y + 16;
-                GuiDraw.listRow(g, l, y, r - l, 16, false, rh);
-                g.drawString(host.font(), f.name, l + 4, y + 4, host.T.textPrimary, GuiDraw.shadow());
-                final String u = f.uuid;
-                final String n = f.name;
-                final String fbio = f.bio == null ? "" : f.bio;
-                host.button(g, r - 122, y + 1, 38, 14, "BIO", false, mx, my,
-                        () -> openBio(host, n, fbio, false));
-                host.button(g, r - 80, y + 1, 38, 14, "私信", false, mx, my,
-                        () -> openPrivateMessage(n));
-                host.button(g, r - 36, y + 1, 36, 14, ExtrasUi.tr("extras.friend.accept"), true, mx, my,
-                        () -> ExtrasActions.friendAccept(u));
-                GuiDraw.divider(g, l + 2, y + rowH - 2, r - l - 4);
-            }
-            y += rowH;
+        for (int n = 0; n < reqRows; n++) {
+            int i = host.friendReqScroll + n;
+            if (i >= requests) break;
+            int rowY = reqTop + headerH + n * rowH;
+            if (rowY < viewTop || rowY >= viewBottom) continue;
+            var f = requestsList.get(i);
+            boolean rh = mx >= l && mx < r && my >= rowY && my < rowY + 16;
+            GuiDraw.listRow(g, l, rowY, r - l, 16, false, rh);
+            g.drawString(host.font(), f.name, l + 4, rowY + 4, host.T.textPrimary, GuiDraw.shadow());
+            final String u = f.uuid;
+            final String nme = f.name;
+            final String fbio = f.bio == null ? "" : f.bio;
+            host.button(g, r - 160, rowY + 1, 34, 14, "BIO", false, mx, my,
+                    () -> openBio(host, nme, fbio, false));
+            host.button(g, r - 122, rowY + 1, 34, 14, "私信", false, mx, my,
+                    () -> openPrivateMessage(nme));
+            host.button(g, r - 84, rowY + 1, 32, 14, ExtrasUi.tr("extras.friend.reject"), false, mx, my,
+                    () -> ExtrasActions.friendReject(u));
+            host.button(g, r - 48, rowY + 1, 44, 14, ExtrasUi.tr("extras.friend.accept"), true, mx, my,
+                    () -> ExtrasActions.friendAccept(u));
+            GuiDraw.divider(g, l + 2, rowY + rowH - 2, r - l - 4);
         }
+        host.friendReqTop = reqTop;
+        host.friendReqBottom = reqTop + headerH + reqRows * rowH;
+        host.friendReqCount = requests;
+        if (requests > maxRows) {
+            GuiDraw.scrollbar(g, r + 4, reqTop + headerH, reqRows * rowH,
+                    host.friendReqScroll, requests - maxRows);
+        }
+        y = reqTop + headerH + reqRows * rowH + 6;
 
-        y += 6;
-        if (y + headerH > viewTop && y < viewBottom) {
+        // 好友
+        int friendTop = y;
+        if (friendTop + headerH > viewTop && friendTop < viewBottom) {
             g.drawString(host.font(), ExtrasUi.tr("extras.friend.list", friends),
-                    l, y, host.T.textTitle, GuiDraw.shadow());
+                    l, friendTop, host.T.textTitle, GuiDraw.shadow());
         }
-        y += headerH;
-
-        for (var f : ExtrasClientState.friends) {
-            if (y >= viewBottom) break;
-            if (y >= viewTop) {
-                boolean rh = mx >= l && mx < r && my >= y && my < y + 16;
-                GuiDraw.listRow(g, l, y, r - l, 16, false, rh);
-
-                // 在线状态：小方点 + 离线时名字压暗（不靠颜色字符，任何字体都能对齐）
-                GuiDraw.dot(g, l + 4, y + 7, 3, f.online ? 0xFF55DD55 : 0xFF777777);
-                g.drawString(host.font(), f.name, l + 10, y + 4,
-                        f.online ? host.T.textPrimary : host.T.textMuted, GuiDraw.shadow());
-                final String u = f.uuid;
-                final String n = f.name;
-                final String fbio = f.bio == null ? "" : f.bio;
-                host.button(g, r - 122, y + 1, 38, 14, "BIO", false, mx, my,
-                        () -> openBio(host, n, fbio, false));
-                host.button(g, r - 80, y + 1, 38, 14, "私信", false, mx, my,
-                        () -> openPrivateMessage(n));
-                host.button(g, r - 36, y + 1, 36, 14, ExtrasUi.tr("extras.friend.remove"), false, mx, my,
-                        () -> ExtrasActions.friendRemove(u));
-                GuiDraw.divider(g, l + 2, y + rowH - 2, r - l - 4);
-            }
-            y += rowH;
+        for (int n = 0; n < friendRows; n++) {
+            int i = host.friendListScroll + n;
+            if (i >= friends) break;
+            int rowY = friendTop + headerH + n * rowH;
+            if (rowY < viewTop || rowY >= viewBottom) continue;
+            var f = friendsList.get(i);
+            boolean rh = mx >= l && mx < r && my >= rowY && my < rowY + 16;
+            GuiDraw.listRow(g, l, rowY, r - l, 16, false, rh);
+            drawFriendHead(g, f.uuid, f.name, l + 5, rowY + 3);
+            GuiDraw.dot(g, l + 19, rowY + 7, 3, f.online ? 0xFF55DD55 : 0xFF777777);
+            g.drawString(host.font(), f.name, l + 25, rowY + 4,
+                    f.online ? host.T.textPrimary : host.T.textMuted, GuiDraw.shadow());
+            ExtrasGender.draw(g, f.gender, l + 25 + host.font().width(f.name) + 3, rowY + 3, 10);
+            final String u = f.uuid;
+            final String nme = f.name;
+            final String fbio = f.bio == null ? "" : f.bio;
+            host.button(g, r - 164, rowY + 1, 38, 14, "传送", false, mx, my,
+                    () -> {
+                        ExtrasActions.friendTp(u);
+                        net.minecraft.client.Minecraft.getInstance().setScreen(null);
+                    });
+            host.button(g, r - 122, rowY + 1, 38, 14, "BIO", false, mx, my,
+                    () -> openBio(host, nme, fbio, false));
+            host.button(g, r - 80, rowY + 1, 38, 14, "私信", false, mx, my,
+                    () -> openPrivateMessage(nme));
+            host.button(g, r - 36, rowY + 1, 36, 14, ExtrasUi.tr("extras.friend.remove"), false, mx, my,
+                    () -> ExtrasActions.friendRemove(u));
+            GuiDraw.divider(g, l + 2, rowY + rowH - 2, r - l - 4);
         }
-
-        // 列表比可视区高时给一个滚动提示，放在列表上方，避免滚到底时盖住最后一行
-        y += 6;
-        if (y + headerH > viewTop && y < viewBottom) {
-            g.drawString(host.font(), "当前在线陌生人 " + strangerCount, l, y, host.T.textTitle, GuiDraw.shadow());
+        host.friendListTop = friendTop;
+        host.friendListBottom = friendTop + headerH + friendRows * rowH;
+        host.friendListCount = friends;
+        if (friends > maxRows) {
+            GuiDraw.scrollbar(g, r + 4, friendTop + headerH, friendRows * rowH,
+                    host.friendListScroll, friends - maxRows);
         }
-        y += headerH;
-        for (String onlineName : ExtrasClientState.onlinePlayers) {
-            if (onlineName.equals(selfName)) continue;
-            boolean isFriend = false;
-            for (var f : ExtrasClientState.friends) if (f.name.equals(onlineName)) { isFriend = true; break; }
-            if (isFriend) continue;
-            if (y >= viewBottom) break;
-            if (y >= viewTop) {
-                boolean rh = mx >= l && mx < r && my >= y && my < y + 16;
-                GuiDraw.listRow(g, l, y, r - l, 16, false, rh);
-                GuiDraw.dot(g, l + 4, y + 7, 3, 0xFF55DD55);
-                g.drawString(host.font(), onlineName, l + 10, y + 4, host.T.textPrimary, GuiDraw.shadow());
-                String nb = ExtrasClientState.onlineBios.getOrDefault(onlineName, "");
-                final String sn = onlineName;
-                host.button(g, r - 122, y + 1, 38, 14, "BIO", false, mx, my,
-                        () -> openBio(host, sn, nb, false));
-                host.button(g, r - 80, y + 1, 76, 14, "加好友", true, mx, my,
-                        () -> ExtrasActions.friendAdd(sn));
-                GuiDraw.divider(g, l + 2, y + rowH - 2, r - l - 4);
-            }
-            y += rowH;
+        y = friendTop + headerH + friendRows * rowH + 6;
+
+        // 当前在线陌生人
+        int strangerTop = y;
+        if (strangerTop + headerH > viewTop && strangerTop < viewBottom) {
+            g.drawString(host.font(), "当前在线陌生人 " + strangers, l, strangerTop,
+                    host.T.textTitle, GuiDraw.shadow());
+        }
+        for (int n = 0; n < strangerRows; n++) {
+            int i = host.friendStrangerScroll + n;
+            if (i >= strangers) break;
+            int rowY = strangerTop + headerH + n * rowH;
+            if (rowY < viewTop || rowY >= viewBottom) continue;
+            String onlineName = strangerList.get(i);
+            boolean rh = mx >= l && mx < r && my >= rowY && my < rowY + 16;
+            GuiDraw.listRow(g, l, rowY, r - l, 16, false, rh);
+            GuiDraw.dot(g, l + 4, rowY + 7, 3, 0xFF55DD55);
+            g.drawString(host.font(), onlineName, l + 10, rowY + 4, host.T.textPrimary, GuiDraw.shadow());
+            String nb = ExtrasClientState.onlineBios.getOrDefault(onlineName, "");
+            final String sn = onlineName;
+            host.button(g, r - 122, rowY + 1, 38, 14, "BIO", false, mx, my,
+                    () -> openBio(host, sn, nb, false));
+            host.button(g, r - 80, rowY + 1, 76, 14, "加好友", true, mx, my,
+                    () -> ExtrasActions.friendAdd(sn));
+            GuiDraw.divider(g, l + 2, rowY + rowH - 2, r - l - 4);
+        }
+        host.friendStrangerTop = strangerTop;
+        host.friendStrangerBottom = strangerTop + headerH + strangerRows * rowH;
+        host.friendStrangerCount = strangers;
+        if (strangers > maxRows) {
+            GuiDraw.scrollbar(g, r + 4, strangerTop + headerH, strangerRows * rowH,
+                    host.friendStrangerScroll, strangers - maxRows);
         }
 
         if (maxScroll > 0) {
@@ -699,6 +761,8 @@ final class ExtrasHomePages {
             g.drawString(host.font(), hint, r - host.font().width(hint), viewTop - 9,
                     host.T.textHint, GuiDraw.shadow());
         }
-        GuiDraw.scrollbar(g, r + 4, viewTop, viewBottom - viewTop, host.scroll, maxScroll);
+        if (maxScroll > 0) {
+            GuiDraw.scrollbar(g, r + 8, viewTop, viewH, host.scroll, maxScroll);
+        }
     }
 }

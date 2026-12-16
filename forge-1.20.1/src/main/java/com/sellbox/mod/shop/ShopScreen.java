@@ -622,6 +622,7 @@ public class ShopScreen extends Screen {
                 mouseY >= bgY && mouseY <= bgY + bgH) {
                 String clicked = categories.get(i);
                 if (button == 0) {
+                    com.sellbox.mod.client.SoundUtil.buttonClick();
                     if (!clicked.equals(currentCategory) || !searchText.isEmpty()) {
                         currentCategory = clicked;
                         scrollOffset = 0;
@@ -640,6 +641,7 @@ public class ShopScreen extends Screen {
             int btnH = 18;
             if (mouseX >= left + 5 && mouseX <= left + leftPanelW - 5 &&
                 mouseY >= btnY && mouseY <= btnY + btnH) {
+                com.sellbox.mod.client.SoundUtil.buttonClick();
                 Minecraft.getInstance().setScreen(new AddCategoryScreen(this));
                 return true;
             }
@@ -662,6 +664,7 @@ public class ShopScreen extends Screen {
                     mouseY >= y && mouseY <= y + gridSpacingY) {
                     if (i >= totalItems) {
                         if (button == 0) {
+                            com.sellbox.mod.client.SoundUtil.buttonClick();
                             Minecraft.getInstance().setScreen(new AddItemTypeScreen(this, currentCategory));
                         }
                     } else {

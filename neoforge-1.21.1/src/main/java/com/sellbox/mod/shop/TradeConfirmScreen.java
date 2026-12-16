@@ -141,8 +141,8 @@ public class TradeConfirmScreen extends Screen {
         int cy = (height - 48) / 2;
         int left = cx - popupW / 2;
         int top = cy - popupH / 2;
-        float maxSfW = (float) (width * 0.8) / 220;
-        float maxSfH = (float) ((height - 48) * 0.75) / 200;
+        float maxSfW = (float) (width * 0.8) / 280;
+        float maxSfH = (float) ((height - 48) * 0.8) / 170;
         float sf = Math.min((float) ShopUI.getScale(height), Math.min(maxSfW, maxSfH));
 
         fillRoundedRect(g, left, top, popupW, popupH, T.popupBg);
@@ -208,7 +208,7 @@ public class TradeConfirmScreen extends Screen {
 
         int boxW = (int) Math.round(64 * sf);
         int boxH = (int) Math.round(16 * sf);
-        drawBox(g, left + (int)(78 * sf), top + (int)(52 * sf), GuiDraw.innerWidth(boxW), boxH, quantityBox.isFocused());
+        drawBox(g, left + (int)(78 * sf), top + (int)(52 * sf), boxW, boxH, quantityBox.isFocused());
 
         Component qtyLabel = Component.literal("数量:");
         FontUtil.drawAutoFitText(g, font, qtyLabel.getString(), left + (int)(15 * sf), top + (int)(54 * sf), (int)(40 * sf), T.textPrimary);

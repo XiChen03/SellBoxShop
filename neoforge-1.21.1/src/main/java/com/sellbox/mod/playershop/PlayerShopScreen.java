@@ -32,6 +32,8 @@ import java.util.UUID;
 public class PlayerShopScreen extends Screen {
     private final com.sellbox.mod.gui.GuiTheme T = com.sellbox.mod.gui.GuiTheme.get();
     private final BlockPos marketPos;
+    private UUID initialShopOwner;
+    private boolean hideOwnShop;
     private int imageWidth = 420;
     private int imageHeight = 260;
     private int leftPanelW = 100;
@@ -72,8 +74,14 @@ public class PlayerShopScreen extends Screen {
     private int nameBoxX, nameBoxY, nameBoxW, nameBoxH, nameBoxInnerPad;
 
     public PlayerShopScreen(BlockPos marketPos) {
+        this(marketPos, null);
+    }
+
+    public PlayerShopScreen(BlockPos marketPos, UUID initialShopOwner) {
         super(Component.translatable("gui.sellbox.player_shop"));
-        this.marketPos = marketPos;
+        this.marketPos = marketPos == null ? BlockPos.ZERO : marketPos;
+        this.initialShopOwner = initialShopOwner;
+        this.hideOwnShop = initialShopOwner != null;
     }
 
     @Override
@@ -181,37 +189,55 @@ public class PlayerShopScreen extends Screen {
         UUID myUuid = minecraft.player != null ? minecraft.player.getUUID() : null;
 
         sortedShopKeys.clear();
+        java.util.Set<UUID> friendIds = new HashSet<>();
+        for (var f : com.sellbox.mod.extras.client.ExtrasClientState.friends) {
+            try { friendIds.add(UUID.fromString(f.uuid)); } catch (Exception ignored) {}
+        }
+        List<UUID> friendNamed = new ArrayList<>();
+        List<UUID> friendUnnamed = new ArrayList<>();
         List<UUID> named = new ArrayList<>();
         List<UUID> unnamed = new ArrayList<>();
 
         for (var entry : allShops.entrySet()) {
             if (entry.getKey().equals(myUuid)) continue;
-            if (entry.getValue() != null && entry.getValue().shopName() != null && !entry.getValue().shopName().isEmpty()) {
-                named.add(entry.getKey());
+            boolean hasName = entry.getValue() != null && entry.getValue().shopName() != null
+                    && !entry.getValue().shopName().isEmpty();
+            boolean isFriend = friendIds.contains(entry.getKey());
+            if (isFriend) {
+                if (hasName) friendNamed.add(entry.getKey());
+                else friendUnnamed.add(entry.getKey());
             } else {
-                unnamed.add(entry.getKey());
+                if (hasName) named.add(entry.getKey());
+                else unnamed.add(entry.getKey());
             }
         }
 
-        named.sort(Comparator.comparing(uuid -> {
+        Comparator<UUID> namedOrder = Comparator.comparing(uuid -> {
             String name = allShops.get(uuid).shopName();
             if (name == null || name.isEmpty()) return "\uffff";
             String firstChar = name.substring(0, 1);
             String py = PinyinUtil.toPinyin(firstChar);
             return py.isEmpty() ? firstChar.toLowerCase() : py;
-        }));
+        });
+        Comparator<UUID> unnamedOrder = Comparator.comparing(uuid -> getPlayerName(uuid).toLowerCase());
 
-        unnamed.sort(Comparator.comparing(uuid -> {
-            String name = getPlayerName(uuid);
-            return name.toLowerCase();
-        }));
+        friendNamed.sort(namedOrder);
+        friendUnnamed.sort(unnamedOrder);
+        named.sort(namedOrder);
+        unnamed.sort(unnamedOrder);
 
-        if (myUuid != null && allShops.containsKey(myUuid)) {
+        if (myUuid != null && allShops.containsKey(myUuid) && !hideOwnShop) {
             sortedShopKeys.add(myUuid);
         }
+        sortedShopKeys.addAll(friendNamed);
+        sortedShopKeys.addAll(friendUnnamed);
         sortedShopKeys.addAll(named);
         sortedShopKeys.addAll(unnamed);
 
+        if (initialShopOwner != null) {
+            if (allShops.containsKey(initialShopOwner)) currentShopOwner = initialShopOwner;
+            initialShopOwner = null;
+        }
         if (currentShopOwner == null && !sortedShopKeys.isEmpty()) {
             currentShopOwner = sortedShopKeys.get(0);
         }
@@ -529,7 +555,7 @@ public class PlayerShopScreen extends Screen {
                 int stock = getStockForEntry(shopOwner(), entry);
                 int stainColor = stock > 0 ? T.stockInColor : T.stockOutColor;
                 if (hovered) {
-                    guiGraphics.fill(bx + 1, by + 1, bx + bw - 1, by + bh - 1, stainColor);
+                    fillRoundedRectRaw(guiGraphics, bx + 1, by + 1, bw - 2, bh - 2, stainColor);
                 }
 
                 ItemStack stack = (minecraft.level != null)
@@ -797,6 +823,7 @@ public class PlayerShopScreen extends Screen {
                 mouseY >= bgY && mouseY <= bgY + bgH) {
                 UUID clicked = sortedShopKeys.get(i);
                 if (button == 0) {
+                    com.sellbox.mod.client.SoundUtil.buttonClick();
                     selectShop(clicked);
                 }
                 return true;
@@ -820,11 +847,13 @@ public class PlayerShopScreen extends Screen {
                     mouseY >= y && mouseY <= y + gridSpacingY) {
                     if (i >= totalItems) {
                         if (button == 0) {
+                            com.sellbox.mod.client.SoundUtil.buttonClick();
                             openAddItemPicker();
                         }
                     } else {
                         ShopEntry entry = display.get(i);
                         if (button == 0) {
+                            com.sellbox.mod.client.SoundUtil.buttonClick();
                             openTradeConfirm(entry);
                         } else if (button == 1 && isMyShop()) {
                             int realIndex = allEntries != null ? allEntries.indexOf(entry) : -1;
